@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Game Bar widget package for GPU Screen Recorder for Windows.
+     build_widget.ps1 fills in the SDK class list and proxy-stub block from the Game Bar SDK.
+     The OID in Publisher marks the package as unsigned (Windows 11: Add-AppxPackage -AllowUnsigned). -->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+         IgnorableNamespaces="uap uap3">
+
+  <Identity Name="GSR.GameBarWidget"
+            Publisher="CN=GSR Windows, OID.2.25.311729368913984317654407730594956997722=1"
+            Version="@VERSION@"
+            ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>GPU Screen Recorder</DisplayName>
+    <PublisherDisplayName>Alan Hexfury</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.19041.0" MaxVersionTested="10.0.26100.0" />
+    <!-- The Game Bar SDK DLL uses the app C++ runtime (MSVCP140_APP / VCRUNTIME140_APP). -->
+    <PackageDependency Name="Microsoft.VCLibs.140.00" MinVersion="14.0.30704.0"
+                       Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App" Executable="GsrWidget.exe" EntryPoint="GsrWidget.App">
+      <uap:VisualElements DisplayName="GPU Screen Recorder"
+                          Description="Instant Replay and recording controls for GPU Screen Recorder"
+                          Square150x150Logo="Assets\Square150x150Logo.png"
+                          Square44x44Logo="Assets\Square44x44Logo.png"
+                          BackgroundColor="transparent"
+                          AppListEntry="none">
+        <uap:SplashScreen Image="Assets\SplashScreen.png" />
+      </uap:VisualElements>
+      <Extensions>
+        <uap3:Extension Category="windows.appExtension">
+          <uap3:AppExtension Name="microsoft.gameBarUIExtension"
+                             Id="GsrReplay"
+                             DisplayName="GPU Screen Recorder"
+                             Description="Instant Replay and recording"
+                             PublicFolder="GameBar">
+            <uap3:Properties>
+              <GameBarWidget Type="Standard">
+                <HomeMenuVisible>true</HomeMenuVisible>
+                <PinningSupported>true</PinningSupported>
+                <ActivateAfterInstall>true</ActivateAfterInstall>
+                <FavoriteAfterInstall>true</FavoriteAfterInstall>
+                <Window>
+                  <AllowForegroundTransparency>true</AllowForegroundTransparency>
+                  <Size>
+                    <Height>250</Height>
+                    <Width>330</Width>
+                    <MinHeight>200</MinHeight>
+                    <MinWidth>280</MinWidth>
+                    <MaxHeight>400</MaxHeight>
+                    <MaxWidth>500</MaxWidth>
+                  </Size>
+                  <ResizeSupported>
+                    <Horizontal>true</Horizontal>
+                    <Vertical>true</Vertical>
+                  </ResizeSupported>
+                </Window>
+              </GameBarWidget>
+            </uap3:Properties>
+          </uap3:AppExtension>
+        </uap3:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Extensions>
+    <!-- The SDK's runtime classes live in Microsoft.Gaming.XboxGameBar.dll (Visual Studio generates this block). -->
+    <Extension Category="windows.activatableClass.inProcessServer">
+      <InProcessServer>
+        <Path>Microsoft.Gaming.XboxGameBar.dll</Path>
+@SDK_CLASSES@
+      </InProcessServer>
+    </Extension>
+    <!-- Marshaling data for Game Bar's private interfaces (from the SDK readme). -->
+@SDK_PROXYSTUB@
+  </Extensions>
+</Package>

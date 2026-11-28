@@ -1,0 +1,9 @@
+# Windows project: text files check out with CRLF, stored normalized.
+* text=auto eol=crlf
+# Run by bash inside MSYS2: must keep LF.
+*.sh text eol=lf
+
+# Binary
+*.png binary
+*.ico binary
+*.msix binary

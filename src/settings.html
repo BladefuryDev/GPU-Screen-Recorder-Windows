@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings</title>
+<style>
+:root {
+  --bg: #18181b; --panel: #1f1f23; --card: #26262b; --card-hi: #2e2e34; --line: #34343b;
+  --text: #ececf1; --muted: #a1a1aa; --faint: #71717a;
+  --accent: #76b900; --accent-hi: #86d100; --accent-ink: #0b0f02;
+  --warn: #f5a524; --danger: #f2555a;
+  --radius: 10px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text);
+  font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif; user-select: none; }
+body { display: grid; grid-template-columns: 232px 1fr; grid-template-rows: 1fr auto; height: 100vh; }
+
+/* Sidebar */
+nav { grid-row: 1 / 3; background: var(--panel); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 18px 12px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 20px; }
+.brand-dot { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid #ebebeb; display: grid; place-items: center; }
+.brand-dot::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.brand-name { font-weight: 600; font-size: 15px; letter-spacing: .1px; }
+.brand-sub { font-size: 11.5px; color: var(--faint); }
+.navitem { display: flex; align-items: center; gap: 12px; padding: 9px 12px; margin: 1px 0; border-radius: 8px; color: var(--muted); cursor: pointer; position: relative; }
+.navitem:hover { background: #ffffff0d; color: var(--text); }
+.navitem.active { background: #ffffff12; color: var(--text); }
+.navitem.active::before { content: ""; position: absolute; left: 0; top: 10px; bottom: 10px; width: 3px; border-radius: 3px; background: var(--accent); }
+.navitem .ico { font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 16px; width: 18px; text-align: center; }
+nav .spacer { flex: 1; }
+.gpu { font-size: 11.5px; color: var(--faint); padding: 8px 12px; line-height: 1.5; }
+
+/* Content */
+main { overflow-y: auto; padding: 28px 36px 40px; scroll-behavior: smooth; }
+main::-webkit-scrollbar { width: 10px; } main::-webkit-scrollbar-thumb { background: #3a3a42; border-radius: 10px; border: 3px solid var(--bg); }
+section { display: none; max-width: 760px; }
+section.active { display: block; animation: fade .18s ease; }
+@keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+h1 { font-size: 26px; font-weight: 600; margin: 0 0 4px; letter-spacing: -.2px; }
+.lead { color: var(--muted); margin: 0 0 22px; }
+h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin: 26px 0 8px 2px; }
+
+.card { background: var(--card); border: 1px solid #ffffff08; border-radius: var(--radius); overflow: hidden; }
+.row { display: flex; align-items: center; gap: 20px; padding: 14px 18px; min-height: 62px; }
+.row + .row { border-top: 1px solid #ffffff0a; }
+.row .label { flex: 1; min-width: 0; }
+.row .title { font-weight: 500; }
+.row .desc { color: var(--muted); font-size: 12.5px; margin-top: 2px; }
+.row.sub { padding-left: 34px; }
+.row.disabled { opacity: .45; pointer-events: none; }
+.row.stack { flex-direction: column; align-items: stretch; gap: 12px; }
+
+/* Controls */
+.toggle { position: relative; width: 44px; height: 22px; flex: none; cursor: pointer; }
+.toggle input { display: none; }
+.toggle span { position: absolute; inset: 0; border-radius: 22px; border: 1.5px solid #8a8a93; transition: .15s; }
+.toggle span::after { content: ""; position: absolute; width: 12px; height: 12px; left: 4px; top: 3.5px; border-radius: 50%; background: #c4c4cc; transition: .15s; }
+.toggle input:checked + span { background: var(--accent); border-color: var(--accent); }
+.toggle input:checked + span::after { left: 25px; background: var(--accent-ink); width: 13px; height: 13px; top: 3px; }
+
+select, input[type=text], input[type=number] {
+  background: #1b1b1f; color: var(--text); border: 1px solid #44444c; border-bottom-color: #5a5a63; border-radius: 6px;
+  padding: 7px 10px; font: inherit; outline: none; min-width: 0; }
+select:focus, input:focus { border-color: var(--accent); }
+select { padding-right: 28px; appearance: none; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%23a1a1aa' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 10px center; }
+select option { background: #26262b; }
+input[type=number] { width: 92px; }
+.seg { display: inline-flex; background: #1b1b1f; border: 1px solid #3a3a42; border-radius: 8px; padding: 3px; gap: 2px; flex: none; }
+.seg button { background: none; border: 0; color: var(--muted); font: inherit; padding: 5px 13px; border-radius: 6px; cursor: pointer; }
+.seg button:hover { color: var(--text); background: #ffffff0a; }
+.seg button.on { background: var(--card-hi); color: var(--text); box-shadow: inset 0 0 0 1px #ffffff14; }
+.btn { background: var(--card-hi); color: var(--text); border: 1px solid #ffffff14; border-radius: 6px; padding: 7px 14px; font: inherit; cursor: pointer; flex: none; }
+.btn:hover { background: #3a3a42; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+.btn.primary:hover { background: var(--accent-hi); }
+.btn:disabled { opacity: .4; cursor: default; }
+.link { color: var(--accent); cursor: pointer; text-decoration: none; }
+.link:hover { text-decoration: underline; }
+
+input[type=range] { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; border-radius: 4px; background: #44444c; outline: none; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); border: 4px solid #1b1b1f; box-shadow: 0 0 0 1px #5a5a63; cursor: pointer; }
+.slider-head { display: flex; justify-content: space-between; align-items: baseline; }
+.big { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { background: #1b1b1f; border: 1px solid #3a3a42; color: var(--muted); border-radius: 20px; padding: 4px 12px; cursor: pointer; font-size: 12.5px; }
+.chip:hover { color: var(--text); }
+.chip.on { border-color: var(--accent); color: var(--text); }
+.note { font-size: 12.5px; color: var(--muted); }
+.note.warn { color: var(--warn); }
+.pathbox { display: flex; gap: 8px; width: 100%; }
+.pathbox input { flex: 1; }
+
+/* Audio track list */
+.check { display: flex; align-items: center; gap: 12px; padding: 10px 18px; cursor: pointer; }
+.check + .check { border-top: 1px solid #ffffff0a; }
+.check:hover { background: #ffffff06; }
+.check input { display: none; }
+.box { width: 18px; height: 18px; border-radius: 4px; border: 1.5px solid #8a8a93; flex: none; display: grid; place-items: center; }
+.check input:checked + .box { background: var(--accent); border-color: var(--accent); }
+.check input:checked + .box::after { content: ""; width: 9px; height: 5px; border: 2px solid var(--accent-ink); border-top: 0; border-right: 0; transform: rotate(-45deg) translate(1px, -1px); }
+.check .name { flex: 1; }
+.check .kind { font-size: 11.5px; color: var(--faint); }
+.track-badge { font-size: 11px; color: var(--accent-ink); background: var(--accent); border-radius: 10px; padding: 1px 8px; font-weight: 600; }
+.group-label { padding: 12px 18px 4px; font-size: 11.5px; color: var(--faint); text-transform: uppercase; letter-spacing: .5px; border-top: 1px solid #ffffff0a; }
+.preview { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { background: #1b1b1f; border: 1px solid #3a3a42; border-radius: 6px; padding: 3px 10px; font-size: 12.5px; }
+.pill b { color: var(--accent); font-weight: 600; margin-right: 6px; }
+
+/* Hotkeys */
+.keycap { min-width: 170px; text-align: center; background: #1b1b1f; border: 1px solid #44444c; border-radius: 6px; padding: 7px 12px; cursor: pointer; font-variant-numeric: tabular-nums; color: var(--text); }
+.keycap:hover { border-color: #6a6a73; }
+.keycap.listening { border-color: var(--accent); color: var(--accent); animation: pulse 1.2s ease infinite; }
+.keycap.empty { color: var(--faint); }
+.keycap.clash { border-color: var(--warn); }
+@keyframes pulse { 50% { box-shadow: 0 0 0 3px #76b90033; } }
+.clear { background: none; border: 0; color: var(--faint); cursor: pointer; font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 12px; padding: 6px; border-radius: 4px; }
+.clear:hover { color: var(--text); background: #ffffff0d; }
+
+/* Footer */
+footer { grid-column: 2; display: flex; align-items: center; gap: 10px; padding: 12px 36px; border-top: 1px solid var(--line); background: var(--panel); }
+footer .status { flex: 1; color: var(--muted); font-size: 13px; }
+footer .status.dirty { color: var(--warn); }
+footer .status.ok { color: var(--accent); }
+.kbd { font-size: 11.5px; color: var(--faint); }
+
+/* Update changelog */
+.row[hidden], [hidden] { display: none !important; }
+.upd-head { display: flex; align-items: center; gap: 10px; }
+.upd-head .label { flex: 1; min-width: 0; }
+.upd-head .title { font-weight: 600; color: var(--accent); }
+.changes { margin: 0; padding-left: 20px; }
+.changes li { margin: 2px 0; }
+.changes li.more { list-style: none; margin-left: -20px; color: var(--faint); white-space: pre-line; }
+.files { border: 1px solid #ffffff0d; border-radius: 8px; overflow: hidden; background: #1f1f23; }
+.files { max-height: 440px; overflow-y: auto; }
+.files::-webkit-scrollbar { width: 8px; } .files::-webkit-scrollbar-thumb { background: #3a3a42; border-radius: 8px; }
+.files-head { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; padding: 8px 12px; font-size: 11.5px; color: var(--faint); text-transform: uppercase; letter-spacing: .5px; background: #1f1f23; border-bottom: 1px solid #ffffff0a; }
+.files-more { padding: 7px 12px; font-size: 12.5px; color: var(--faint); border-top: 1px solid #ffffff0a; }
+details.file + details.file, details.file + .files-more { border-top: 1px solid #ffffff0a; }
+details.file summary { display: flex; align-items: center; gap: 10px; padding: 7px 12px; cursor: pointer; list-style: none; font-size: 12.5px; }
+details.file summary::-webkit-details-marker { display: none; }
+details.file summary::before { content: "\E76C"; font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 9px; color: var(--faint); transition: transform .12s; }
+details.file[open] summary::before { transform: rotate(90deg); }
+details.file summary:hover { background: #ffffff06; }
+.fst { flex: none; width: 17px; height: 17px; display: grid; place-items: center; border-radius: 4px; font: 600 10.5px/1 Consolas, monospace; background: #ffffff10; color: var(--muted); }
+.fst.added { background: #76b90026; color: var(--accent); }
+.fst.removed { background: #f2555a26; color: var(--danger); }
+.fst.modified, .fst.renamed { background: #f5a52422; color: var(--warn); }
+.fname { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 12px "Cascadia Mono", Consolas, monospace; }
+.fnum { flex: none; font: 12px "Cascadia Mono", Consolas, monospace; }
+.plus { color: var(--accent); font-weight: 500; }
+.minus { color: var(--danger); font-weight: 500; }
+pre.diff { margin: 0; max-height: 240px; overscroll-behavior: contain; overflow: auto; background: #141417; padding: 6px 0; font: 11.5px/1.5 "Cascadia Mono", Consolas, monospace; user-select: text; }
+pre.diff::-webkit-scrollbar { width: 8px; height: 8px; } pre.diff::-webkit-scrollbar-thumb { background: #3a3a42; border-radius: 8px; }
+pre.diff code { display: inline-block; min-width: 100%; font: inherit; }
+.dl { display: block; padding: 0 12px; white-space: pre; }
+.dl.add { background: #76b9001c; color: #b9e57f; }
+.dl.del { background: #f2555a1c; color: #ff9fa2; }
+.dl.hunk { color: #7fa7f5; }
+.dl.note { color: var(--faint); font: italic 12px "Segoe UI", system-ui, sans-serif; padding-top: 4px; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="brand">
+    <div class="brand-dot"></div>
+    <div><div class="brand-name">GPU Screen Recorder</div><div class="brand-sub">Settings</div></div>
+  </div>
+  <div class="navitem active" data-page="replay"><span class="ico">&#xE916;</span>Instant Replay</div>
+  <div class="navitem" data-page="video"><span class="ico">&#xE714;</span>Video quality</div>
+  <div class="navitem" data-page="capture"><span class="ico">&#xE7F4;</span>Capture</div>
+  <div class="navitem" data-page="audio"><span class="ico">&#xE767;</span>Audio</div>
+  <div class="navitem" data-page="hotkeys"><span class="ico">&#xE765;</span>Hotkeys</div>
+  <div class="navitem" data-page="general"><span class="ico">&#xE713;</span>General</div>
+  <div class="navitem" data-page="about"><span class="ico">&#xE946;</span>About</div>
+  <div class="spacer"></div>
+  <div class="gpu" id="gpu"></div>
+</nav>
+
+<main>
+  <!-- Instant Replay -->
+  <section id="replay" class="active">
+    <h1>Instant Replay</h1>
+    <p class="lead">Keeps the last few minutes ready to save. Press <span id="lead-save">Alt+F10</span> to save them.</p>
+    <div class="card">
+      <div class="row stack">
+        <div class="slider-head">
+          <div><div class="title">Replay length</div><div class="desc">How much of the past is kept, ready to save.</div></div>
+          <div class="big" id="replay-len"></div>
+        </div>
+        <input type="range" id="replay-seconds" min="15" max="1800" step="15">
+        <div class="chips" id="replay-chips"></div>
+        <div class="note" id="replay-ram"></div>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">Keep the buffer in</div><div class="desc">RAM is fastest. Disk keeps it in files instead, for PCs without memory to spare; only a small index stays in RAM.</div></div>
+        <div class="seg" data-key="replay.storage"><button data-v="ram">RAM</button><button data-v="disk">Disk</button></div>
+      </div>
+      <div class="row stack sub" id="replay-folder-row">
+        <div class="label"><div class="title">Buffer folder</div><div class="desc">An SSD is best. The files are deleted automatically, even after a crash.</div></div>
+        <div class="pathbox">
+          <input type="text" data-key="replay.folder" id="replay-folder" spellcheck="false">
+          <button class="btn" id="replay-browse">Browse…</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">Turn on when the program starts</div><div class="desc">Otherwise switch it on from the tray, the Game Bar widget or its hotkey.</div></div>
+        <label class="toggle"><input type="checkbox" data-key="general.replay_on_launch"><span></span></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- Video -->
+  <section id="video">
+    <h1>Video quality</h1>
+    <p class="lead">Applies to Instant Replay and recordings. Encoding runs on the GPU's video encoder (NVENC on NVIDIA, AMF on AMD).</p>
+    <div class="card">
+      <div class="row">
+        <div class="label"><div class="title">Codec</div><div class="desc" id="codec-desc">H.264 plays everywhere. HEVC looks better at the same size.</div></div>
+        <div class="seg" data-key="video.codec">
+          <button data-v="h264">H.264</button><button data-v="hevc">HEVC</button><button data-v="av1">AV1</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">Rate control</div><div class="desc" id="rc-desc"></div></div>
+        <div class="seg" data-key="video.bitrate_mode">
+          <button data-v="cbr">Bitrate</button><button data-v="vbr">Quality</button><button data-v="qp">Constant QP</button>
+        </div>
+      </div>
+      <div class="row stack" id="bitrate-row">
+        <div class="slider-head">
+          <div><div class="title">Bitrate</div><div class="desc">ShadowPlay's "High" was 50 Mbps at 1080p60.</div></div>
+          <div class="big" id="bitrate-val"></div>
+        </div>
+        <input type="range" id="bitrate" min="5" max="150" step="1">
+        <div class="chips" id="bitrate-chips"></div>
+      </div>
+      <div class="row" id="quality-row">
+        <div class="label"><div class="title">Quality</div><div class="desc">Higher keeps more detail and makes bigger files.</div></div>
+        <div class="seg" data-key="video.quality">
+          <button data-v="medium">Medium</button><button data-v="high">High</button><button data-v="very_high">Very high</button><button data-v="ultra">Ultra</button>
+        </div>
+      </div>
+    </div>
+
+    <h2>Advanced</h2>
+    <div class="card">
+      <div class="row">
+        <div class="label"><div class="title">Encoder tuning</div><div class="desc">Quality uses a slower preset, two passes and B-frames. Costs more GPU.</div></div>
+        <div class="seg" data-key="video.tune"><button data-v="performance">Performance</button><button data-v="quality">Quality</button></div>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">Keyframe interval</div><div class="desc">Replays start on a keyframe; shorter = saves start closer to the moment you asked for.</div></div>
+        <select data-key="video.keyint"><option value="1">1 second</option><option value="2">2 seconds</option><option value="3">3 seconds</option><option value="5">5 seconds</option></select>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">File format</div><div class="desc">MP4 for sharing and editors. MKV survives a crash mid-recording without help.</div></div>
+        <div class="seg" data-key="general.container"><button data-v="mp4">MP4</button><button data-v="mkv">MKV</button></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Capture -->
+  <section id="capture">
+    <h1>Capture</h1>
+    <p class="lead">What gets recorded.</p>
+    <div class="card">
+      <div class="row">
+        <div class="label"><div class="title">Monitor</div><div class="desc">"Follow the game" records whichever screen your game is on.</div></div>
+        <select data-key="capture.monitor" id="monitor"></select>
+      </div>
+      <div class="row sub" id="follow-row">
+        <div class="label"><div class="title">Switch monitors mid-recording</div><div class="desc">If you move to another screen, the recording follows.</div></div>
+        <label class="toggle"><input type="checkbox" data-key="capture.follow_focus"><span></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">Frame rate</div></div>
+        <div class="seg" data-key="capture.fps"><button data-v="30">30</button><button data-v="60">60</button><button data-v="120">120</button><button data-v="144">144</button></div>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">Resolution</div><div class="desc">Native keeps the monitor's own size. Smaller sizes save space.</div></div>
+        <select data-key="capture.resolution">
+          <option value="native">Native</option><option value="1280x720">1280 × 720</option><option value="1920x1080">1920 × 1080</option>
+          <option value="2560x1440">2560 × 1440</option><option value="3840x2160">3840 × 2160</option>
+        </select>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">Show the mouse cursor</div></div>
+        <label class="toggle"><input type="checkbox" data-key="capture.cursor"><span></span></label>
+      </div>
+    </div>
+  </section>
+
+  <!-- Audio -->
+  <section id="audio">
+    <h1>Audio</h1>
+    <p class="lead">Tick what you want. Every ticked item becomes its own track, so editors can mix them separately.</p>
+    <div class="card" id="sources"></div>
+
+    <h2>In the file</h2>
+    <div class="card">
+      <div class="row stack">
+        <div class="label"><div class="title">Tracks</div><div class="desc">What a video will contain, in order.</div></div>
+        <div class="preview" id="track-preview"></div>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">Also add a mix of everything as track 1</div><div class="desc">Players and websites usually play only the first track.</div></div>
+        <label class="toggle"><input type="checkbox" data-key="audio.mix_track"><span></span></label>
+      </div>
+      <div class="row" id="exclude-row">
+        <div class="label"><div class="title" id="exclude-title">Leave the app out of Desktop audio</div><div class="desc" id="exclude-desc">So it isn't on two tracks at once. Windows can leave out one app.</div></div>
+        <label class="toggle"><input type="checkbox" id="exclude"><span></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">Audio quality</div></div>
+        <select data-key="audio.bitrate_kbps"><option value="128">128 kbps</option><option value="160">160 kbps</option><option value="192">192 kbps</option><option value="256">256 kbps</option><option value="320">320 kbps</option></select>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">Audio offset</div><div class="desc">Only if your audio is out of sync. Positive makes audio later.</div></div>
+        <div><input type="number" data-key="audio.offset_ms" min="-1000" max="1000" step="10"> <span class="note">ms</span></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Hotkeys -->
+  <section id="hotkeys">
+    <h1>Hotkeys</h1>
+    <p class="lead">Click a key, then press the combination you want. Esc cancels, Backspace clears.</p>
+    <div class="card" id="hotkey-list"></div>
+    <h2>Windows Game Bar</h2>
+    <div class="card">
+      <div class="row">
+        <div class="label"><div class="title">Answer Game Bar's shortcuts</div><div class="desc">Win+Alt+G saves a replay and Win+Alt+R records, instead of Game Bar. Win+G still opens the overlay.</div></div>
+        <label class="toggle"><input type="checkbox" data-key="hotkeys.gamebar_shortcuts"><span></span></label>
+      </div>
+    </div>
+    <p class="note" id="hotkey-warn" style="margin-top:12px"></p>
+  </section>
+
+  <!-- General -->
+  <section id="general">
+    <h1>General</h1>
+    <p class="lead">Where videos go and how the app behaves.</p>
+    <div class="card">
+      <div class="row stack">
+        <div class="label"><div class="title">Save videos in</div></div>
+        <div class="pathbox">
+          <input type="text" data-key="general.output_folder" id="folder" spellcheck="false">
+          <button class="btn" id="browse">Browse…</button>
+          <button class="btn" id="open-folder">Open</button>
+        </div>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">A folder per game</div><div class="desc">Like ShadowPlay: Videos\GPU Screen Recorder\Game name\.</div></div>
+        <label class="toggle"><input type="checkbox" data-key="general.game_folders"><span></span></label>
+      </div>
+    </div>
+    <h2>Xbox Game Bar</h2>
+    <div class="card">
+      <div class="row">
+        <div class="label">
+          <div class="title">Game Bar widget</div>
+          <div class="desc" id="gb-desc">Save replays, record and open these settings from the Win+G overlay.</div>
+        </div>
+        <button class="btn primary" id="gb-add">Add to Game Bar</button>
+        <button class="btn" id="gb-remove">Remove</button>
+      </div>
+    </div>
+
+    <h2 id="updates">Updates</h2>
+    <div class="card">
+      <div class="row stack" id="upd-box" hidden>
+        <div class="upd-head">
+          <div class="label"><div class="title" id="upd-title"></div><div class="desc" id="upd-sub"></div></div>
+          <button class="btn" id="upd-link">Full diff on GitHub</button>
+          <button class="btn primary" id="upd-install">Update now</button>
+        </div>
+        <ul class="changes" id="upd-changes"></ul>
+        <div class="files" id="upd-files"></div>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">Check for updates when the app starts</div><div class="desc" id="upd-desc">Asks before installing, at most once per launch. Updates install quietly and keep your settings.</div></div>
+        <label class="toggle"><input type="checkbox" data-key="general.check_updates"><span></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">Version <span id="upd-version"></span></div></div>
+        <button class="btn" id="upd-check">Check now</button>
+      </div>
+    </div>
+
+    <h2>Behaviour</h2>
+    <div class="card">
+      <div class="row">
+        <div class="label"><div class="title">Start with Windows</div><div class="desc">Sits in the tray with Instant Replay ready. Takes effect immediately.</div></div>
+        <label class="toggle"><input type="checkbox" id="autostart"><span></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">Notifications</div><div class="desc">A Windows notification when a video is saved.</div></div>
+        <label class="toggle"><input type="checkbox" data-key="general.notifications"><span></span></label>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">Sounds</div><div class="desc">A short chime on save, start and stop. You hear it even over fullscreen games.</div></div>
+        <label class="toggle"><input type="checkbox" data-key="general.sounds"><span></span></label>
+      </div>
+    </div>
+    <h2>Files</h2>
+    <div class="card">
+      <div class="row">
+        <div class="label"><div class="title">Settings file and log</div><div class="desc">Everything here is stored in config.ini, with explanations.</div></div>
+        <button class="btn" id="open-config">Open config.ini</button>
+        <button class="btn" id="open-log">Open log</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- About -->
+  <section id="about">
+    <h1>About</h1>
+    <p class="lead">GPU Screen Recorder for Windows, version <span id="about-version"></span>.</p>
+    <h2>Credits</h2>
+    <div class="card">
+      <div class="row">
+        <div class="label"><div class="title">Alan Hexfury</div><div class="desc">Made by</div></div>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">Claude, by Anthropic</div><div class="desc">Ported to Windows with</div></div>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">GPU Screen Recorder, by dec05eba</div><div class="desc">The original Linux recorder this is ported from: the replay buffer, recording and encoder design</div></div>
+        <button class="btn" id="open-upstream">Visit project</button>
+      </div>
+    </div>
+    <h2>Built with</h2>
+    <div class="card">
+      <div class="row">
+        <div class="label"><div class="desc">FFmpeg (encoding and muxing) · NVIDIA NVENC · AMD AMF · Microsoft WebView2 (this window) · Xbox Game Bar SDK (the widget) · Inno Setup (the installer)</div></div>
+      </div>
+      <div class="row">
+        <div class="label"><div class="title">License</div><div class="desc">GPL-3.0, like the original GPU Screen Recorder.</div></div>
+        <button class="btn" id="open-license">View license</button>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="status" id="status">No changes</div>
+  <span class="kbd">Ctrl+S</span>
+  <button class="btn" id="revert" disabled>Undo changes</button>
+  <button class="btn primary" id="save" disabled>Save</button>
+</footer>
+
+<script>
+"use strict";
+const host = window.chrome && window.chrome.webview;
+const send = (msg) => host && host.postMessage(msg);
+
+// Defaults match config.cpp, used when a key is missing from the file.
+const DEFAULTS = {
+  "general.output_folder": "", "general.game_folders": "true", "general.container": "mp4",
+  "general.notifications": "true", "general.sounds": "true", "general.replay_on_launch": "true", "general.check_updates": "true",
+  "capture.monitor": "focused", "capture.follow_focus": "true", "capture.fps": "60",
+  "capture.resolution": "native", "capture.cursor": "true",
+  "video.codec": "h264", "video.bitrate_mode": "cbr", "video.bitrate_kbps": "40000",
+  "video.quality": "very_high", "video.keyint": "2", "video.tune": "performance",
+  "audio.mix_track": "true", "audio.bitrate_kbps": "160", "audio.offset_ms": "0",
+  "replay.seconds": "300", "replay.storage": "ram", "replay.folder": "",
+  "hotkeys.save_replay": "Alt+F10", "hotkeys.save_replay_1min": "Alt+F11", "hotkeys.save_replay_10min": "Alt+F12",
+  "hotkeys.toggle_replay": "Alt+Shift+F10", "hotkeys.toggle_record": "Alt+F9", "hotkeys.gamebar_shortcuts": "true",
+};
+const HOTKEYS = [
+  ["hotkeys.save_replay", "Save replay", "The whole Instant Replay buffer."],
+  ["hotkeys.save_replay_1min", "Save the last minute", ""],
+  ["hotkeys.save_replay_10min", "Save the last 10 minutes", "Needs a replay length of 10 minutes or more."],
+  ["hotkeys.toggle_replay", "Instant Replay on/off", ""],
+  ["hotkeys.toggle_record", "Start / stop recording", ""],
+];
+
+let state = null;      // from the app
+let saved = {};        // values as saved
+let cfg = {};          // values being edited
+let tracks = [];       // [[source, ...], ...]
+let savedTracks = "";
+
+const $ = (s) => document.querySelector(s);
+const $$ = (s) => [...document.querySelectorAll(s)];
+const get = (k) => (k in cfg ? cfg[k] : DEFAULTS[k]) ?? "";
+const bool = (k) => /^(true|yes|1|on)$/i.test(get(k));
+function set(k, v) { cfg[k] = String(v); render(); }
+
+// ---------- navigation ----------
+$$(".navitem").forEach(n => n.onclick = () => {
+  $$(".navitem").forEach(x => x.classList.toggle("active", x === n));
+  $$("section").forEach(s => s.classList.toggle("active", s.id === n.dataset.page));
+  $("main").scrollTop = 0;
+});
+
+// ---------- helpers ----------
+function clock(sec) {
+  sec = Math.round(sec);
+  const h = Math.floor(sec / 3600), m = Math.floor(sec / 60) % 60, s = sec % 60;
+  return h ? `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}` : `${m}:${String(s).padStart(2, "0")}`;
+}
+function sizeText(bytes) {
+  return bytes >= 1e9 ? (bytes / 1e9).toFixed(1) + " GB" : Math.round(bytes / 1e6) + " MB";
+}
+function sourceName(s) {
+  if (s === "default_output") return "Desktop audio";
+  if (s === "default_input") return "Microphone";
+  if (s.startsWith("app:")) return s.slice(4).replace(/\.exe$/i, "");
+  if (s.startsWith("desktop_except:")) return "Desktop audio (without " + s.slice(15).replace(/\.exe$/i, "") + ")";
+  return s;
+}
+const isDesktop = (s) => s === "default_output" || s.startsWith("desktop_except:");
+const singleIndex = (src) => tracks.findIndex(t => t.length === 1 && (t[0] === src || (src === "default_output" && isDesktop(t[0]))));
+
+// ---------- generic bindings ----------
+$$("[data-key]").forEach(el => {
+  const k = el.dataset.key;
+  if (el.classList.contains("seg")) {
+    el.querySelectorAll("button").forEach(b => b.onclick = () => set(k, b.dataset.v));
+  } else if (el.type === "checkbox") {
+    el.onchange = () => set(k, el.checked ? "true" : "false");
+  } else {
+    el.oninput = () => { cfg[k] = el.value; render(); };
+  }
+});
+
+$("#replay-seconds").oninput = (e) => set("replay.seconds", e.target.value);
+$("#bitrate").oninput = (e) => set("video.bitrate_kbps", e.target.value * 1000);
+$("#browse").onclick = () => send("browse");
+$("#replay-browse").onclick = () => send("browse:replay.folder");
+$("#upd-check").onclick = () => send("update:check");
+$("#upd-install").onclick = () => send("update:install");
+$("#upd-link").onclick = () => send("open:changes");
+$("#open-folder").onclick = () => send("open:folder");
+$("#open-config").onclick = () => send("open:config");
+$("#open-log").onclick = () => send("open:log");
+$("#open-upstream").onclick = () => send("open:upstream");
+$("#open-license").onclick = () => send("open:license");
+$("#autostart").onchange = (e) => send("autostart:" + (e.target.checked ? 1 : 0));
+let gbBusy = false;
+$("#gb-add").onclick = () => { gbBusy = true; render(); send("gamebar:add"); };
+$("#gb-remove").onclick = () => { gbBusy = true; render(); send("gamebar:remove"); };
+$("#exclude").onchange = (e) => {
+  const d = tracks.findIndex(t => t.length === 1 && isDesktop(t[0]));
+  const apps = tracks.filter(t => t.length === 1 && t[0].startsWith("app:"));
+  if (d < 0) return;
+  tracks[d] = [e.target.checked && apps.length === 1 ? "desktop_except:" + apps[0][0].slice(4) : "default_output"];
+  render();
+};
+
+const REPLAY_STOPS = [30, 60, 120, 300, 600, 900, 1200, 1800];
+$("#replay-chips").innerHTML = REPLAY_STOPS.map(s => `<span class="chip" data-s="${s}">${s < 60 ? s + " s" : s / 60 + " min"}</span>`).join("");
+$$("#replay-chips .chip").forEach(c => c.onclick = () => set("replay.seconds", c.dataset.s));
+const BITRATE_STOPS = [[15, "Low"], [25, "Medium"], [40, "Default"], [50, "ShadowPlay High"], [80, "Very high"], [130, "Near lossless"]];
+$("#bitrate-chips").innerHTML = BITRATE_STOPS.map(([m, n]) => `<span class="chip" data-m="${m}">${n} · ${m}</span>`).join("");
+$$("#bitrate-chips .chip").forEach(c => c.onclick = () => set("video.bitrate_kbps", c.dataset.m * 1000));
+
+// ---------- audio sources ----------
+function renderSources() {
+  const groups = [
+    ["", [["default_output", "Desktop audio", "Everything you hear"], ["default_input", "Microphone", "Your default mic"]]],
+    ["Output devices", (state.outputs || []).map(n => [n, n, "What plays on this device"])],
+    ["Input devices", (state.inputs || []).map(n => [n, n, "Microphone / line in"])],
+    ["Apps (only that program)", (state.apps || []).map(a => ["app:" + a, sourceName("app:" + a), "Playing audio now"])],
+  ];
+  // Apps given a track earlier but not running now.
+  tracks.flat().filter(s => s.startsWith("app:") && !(state.apps || []).some(a => "app:" + a.toLowerCase() === s.toLowerCase()))
+    .forEach(s => groups[3][1].push([s, sourceName(s), "Not running right now"]));
+
+  let html = "";
+  groups.forEach(([label, items]) => {
+    if (!items.length && !label.startsWith("Apps")) return;
+    if (label) html += `<div class="group-label">${label}</div>`;
+    if (!items.length) html += `<div class="check" style="cursor:default"><span class="kind">No app is playing audio right now. Start one and reopen this page.</span></div>`;
+    items.forEach(([src, name, kind]) => {
+      const idx = singleIndex(src);
+      html += `<label class="check"><input type="checkbox" data-src="${encodeURIComponent(src)}" ${idx >= 0 ? "checked" : ""}>` +
+              `<span class="box"></span><span class="name">${esc(name)}<div class="kind">${esc(kind)}</div></span>` +
+              (idx >= 0 ? `<span class="track-badge">Track ${trackNumber(idx)}</span>` : "") + `</label>`;
+    });
+  });
+  tracks.forEach((t, i) => {
+    if (t.length < 2) return;
+    html += `<label class="check"><input type="checkbox" data-mixed="${i}" checked><span class="box"></span>` +
+            `<span class="name">Mixed: ${esc(t.map(sourceName).join(" + "))}<div class="kind">Set in config.ini; untick to remove</div></span>` +
+            `<span class="track-badge">Track ${trackNumber(i)}</span></label>`;
+  });
+  $("#sources").innerHTML = html;
+  $$("#sources input[data-src]").forEach(cb => cb.onchange = () => {
+    const src = decodeURIComponent(cb.dataset.src);
+    const i = singleIndex(src);
+    if (i >= 0) {
+      tracks.splice(i, 1);
+      // Unticking the app desktop audio leaves out: put it back into desktop audio.
+      if (src.startsWith("app:")) tracks.forEach((t, k) => { if (t.length === 1 && t[0] === "desktop_except:" + src.slice(4)) tracks[k] = ["default_output"]; });
+    } else {
+      tracks.push([src]);
+    }
+    render();
+  });
+  $$("#sources input[data-mixed]").forEach(cb => cb.onchange = () => { tracks.splice(+cb.dataset.mixed, 1); render(); });
+}
+function trackNumber(i) { return i + 1 + (bool("audio.mix_track") && tracks.length > 1 ? 1 : 0); }
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+// ---------- hotkeys ----------
+let listening = null;
+function renderHotkeys() {
+  const values = HOTKEYS.map(([k]) => get(k)).filter(Boolean);
+  const reserved = bool("hotkeys.gamebar_shortcuts") ? ["Alt+Win+G", "Alt+Win+R"] : [];
+  $("#hotkey-list").innerHTML = HOTKEYS.map(([k, title, desc]) => {
+    const v = get(k);
+    const clash = v && (values.filter(x => x.toLowerCase() === v.toLowerCase()).length > 1 || reserved.includes(normal(v)));
+    const cls = "keycap" + (listening === k ? " listening" : "") + (!v ? " empty" : "") + (clash ? " clash" : "");
+    const label = listening === k ? "Press keys…" : (v || "Not set");
+    return `<div class="row"><div class="label"><div class="title">${title}</div>${desc ? `<div class="desc">${desc}</div>` : ""}</div>` +
+           `<div class="${cls}" tabindex="0" data-hk="${k}">${esc(label)}</div>` +
+           `<button class="clear" title="Clear" data-clear="${k}">&#xE711;</button></div>`;
+  }).join("");
+  $$("[data-hk]").forEach(el => el.onclick = () => startListening(el.dataset.hk));
+  $$("[data-clear]").forEach(el => el.onclick = () => { stopListening(); set(el.dataset.clear, ""); });
+
+  const dup = values.some((v, i) => values.findIndex(x => x.toLowerCase() === v.toLowerCase()) !== i);
+  const res = values.some(v => reserved.includes(normal(v)));
+  $("#hotkey-warn").className = "note" + (dup || res ? " warn" : "");
+  $("#hotkey-warn").textContent = dup ? "Two actions share the same keys; only one of them will work." :
+                                 res ? "That combination is already used by the Game Bar shortcuts below." :
+                                 "If the app reports a hotkey as taken, another program (often the NVIDIA overlay) owns it.";
+}
+function normal(v) {
+  const parts = v.split("+").map(p => p.trim().toLowerCase());
+  const order = ["ctrl", "alt", "shift", "win"];
+  const mods = order.filter(m => parts.includes(m)).map(m => m[0].toUpperCase() + m.slice(1));
+  const key = parts.filter(p => !order.includes(p)).map(p => p.toUpperCase());
+  return [...mods, ...key].join("+");
+}
+function startListening(k) {
+  listening = k;
+  send("hotkeys:off"); // so Alt+F10 lands here instead of saving a replay
+  renderHotkeys();
+  document.querySelector(`[data-hk="${k}"]`).focus();
+}
+function stopListening() {
+  if (!listening) return;
+  listening = null;
+  send("hotkeys:on");
+  renderHotkeys();
+}
+const KEYNAMES = { Space: "Space", Tab: "Tab", Insert: "Insert", Delete: "Delete", Home: "Home", End: "End", PageUp: "PageUp",
+  PageDown: "PageDown", Pause: "Pause", ScrollLock: "ScrollLock", PrintScreen: "PrintScreen",
+  ArrowUp: "Up", ArrowDown: "Down", ArrowLeft: "Left", ArrowRight: "Right" };
+function keyName(code) {
+  if (/^Key[A-Z]$/.test(code)) return code.slice(3);
+  if (/^Digit\d$/.test(code)) return code.slice(5);
+  if (/^F\d{1,2}$/.test(code)) return code;
+  if (/^Numpad\d$/.test(code)) return code;
+  return KEYNAMES[code] || null;
+}
+function onHotkeyKey(e) {
+  if (!listening) return false;
+  e.preventDefault();
+  if (["ControlLeft", "ControlRight", "AltLeft", "AltRight", "ShiftLeft", "ShiftRight", "MetaLeft", "MetaRight"].includes(e.code)) return true;
+  if (e.code === "Escape") { stopListening(); return true; }
+  if (e.code === "Backspace") { const k = listening; stopListening(); set(k, ""); return true; }
+  const key = keyName(e.code);
+  if (!key) return true;
+  const combo = [e.ctrlKey && "Ctrl", e.altKey && "Alt", e.shiftKey && "Shift", e.metaKey && "Win", key].filter(Boolean).join("+");
+  const k = listening;
+  stopListening();
+  set(k, combo);
+  return true;
+}
+document.addEventListener("keydown", (e) => {
+  if (onHotkeyKey(e)) return;
+  if (e.ctrlKey && e.key.toLowerCase() === "s") { e.preventDefault(); save(); }
+  if (e.key === "F5" || (e.ctrlKey && e.key.toLowerCase() === "r")) e.preventDefault();
+}, true);
+// PrintScreen only arrives as keyup in browsers.
+document.addEventListener("keyup", (e) => { if (listening && e.code === "PrintScreen") onHotkeyKey(e); }, true);
+document.addEventListener("click", (e) => { if (listening && !e.target.closest("[data-hk]")) stopListening(); });
+
+// ---------- render ----------
+function render() {
+  if (!state) return;
+  // generic controls
+  $$("[data-key]").forEach(el => {
+    const k = el.dataset.key, v = get(k);
+    if (el.classList.contains("seg")) el.querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === v.toLowerCase()));
+    else if (el.type === "checkbox") el.checked = bool(k);
+    else if (document.activeElement !== el) el.value = v;
+  });
+  $("#folder").placeholder = state.defaultFolder;
+
+  // replay
+  const secs = Math.max(5, +get("replay.seconds") || 300);
+  $("#replay-seconds").value = Math.min(1800, secs);
+  $("#replay-len").textContent = clock(secs);
+  $$("#replay-chips .chip").forEach(c => c.classList.toggle("on", +c.dataset.s === secs));
+  const mode = get("video.bitrate_mode").toLowerCase();
+  const kbps = +get("video.bitrate_kbps") || 40000;
+  const onDisk = get("replay.storage").toLowerCase() === "disk";
+  const where = onDisk ? "disk space" : "RAM";
+  $("#replay-ram").textContent = (mode === "cbr"
+    ? `Uses about ${sizeText(kbps * 1000 / 8 * secs)} of ${where} at ${Math.round(kbps / 1000)} Mbps` +
+      (onDisk ? " (RAM: only a few MB)." : ` (you have ${state.ramGb} GB).`)
+    : `${onDisk ? "Disk" : "RAM"} use depends on what's on screen with quality-based encoding; switch Video quality to Bitrate for a fixed amount.`);
+  $("#replay-folder-row").classList.toggle("disabled", !onDisk);
+  $("#replay-folder").placeholder = state.defaultReplayFolder || "";
+  $("#lead-save").textContent = get("hotkeys.save_replay") || "the save hotkey";
+
+  // video
+  $("#bitrate").value = Math.round(kbps / 1000);
+  $("#bitrate-val").textContent = Math.round(kbps / 1000) + " Mbps";
+  $$("#bitrate-chips .chip").forEach(c => c.classList.toggle("on", +c.dataset.m * 1000 === kbps));
+  $("#bitrate-row").style.display = mode === "cbr" ? "" : "none";
+  $("#quality-row").style.display = mode === "cbr" ? "none" : "";
+  $("#rc-desc").textContent = mode === "cbr" ? "Fixed size per second: steady RAM use for Instant Replay (ShadowPlay style)."
+                            : mode === "vbr" ? "Constant quality: busy scenes get more bits, still scenes fewer."
+                            : "Constant quantizer: upstream's default for plain recordings. Sizes vary a lot.";
+  const codec = get("video.codec").toLowerCase();
+  $("#codec-desc").textContent = codec === "av1"
+    ? (state.av1 ? "Smallest files at the same quality. Needs newer players and editors." : "Your GPU can't encode AV1 (needs an RTX 40 / Radeon RX 7000 or newer); it will fall back to H.264.")
+    : codec === "hevc" ? "Better quality per size than H.264. Windows needs the HEVC extension to play it."
+    : "Plays everywhere, every editor reads it.";
+  $("#codec-desc").className = "desc" + (codec === "av1" && !state.av1 ? " note warn" : "");
+
+  // capture
+  const mon = get("capture.monitor").toLowerCase();
+  $("#follow-row").classList.toggle("disabled", !(mon === "focused" || mon === ""));
+
+  // audio
+  renderSources();
+  const out = (bool("audio.mix_track") && tracks.length > 1 ? [["Mix of everything"]] : []).concat(tracks.map(t => [t.map(sourceName).join(" + ")]));
+  $("#track-preview").innerHTML = out.length ? out.map((t, i) => `<span class="pill"><b>${i + 1}</b>${esc(t[0])}</span>`).join("") : `<span class="note">No audio</span>`;
+  const apps = tracks.filter(t => t.length === 1 && t[0].startsWith("app:"));
+  const desk = tracks.find(t => t.length === 1 && isDesktop(t[0]));
+  const excluded = desk && desk[0].startsWith("desktop_except:");
+  const canExclude = desk && (excluded || apps.length === 1);
+  $("#exclude-row").classList.toggle("disabled", !canExclude);
+  $("#exclude").checked = !!excluded;
+  $("#exclude-title").textContent = excluded ? `Leave ${sourceName("app:" + desk[0].slice(15))} out of Desktop audio`
+                                  : apps.length === 1 ? `Leave ${sourceName(apps[0][0])} out of Desktop audio` : "Leave an app out of Desktop audio";
+  $("#exclude-desc").textContent = canExclude ? "So it isn't on two tracks at once." : "Tick Desktop audio and exactly one app (Windows can leave out one app).";
+
+  // hotkeys, general
+  if (!listening) renderHotkeys();
+  $("#autostart").checked = !!state.autostart;
+  const gb = state.gamebar || {};
+  const gbCan = gb.windows11 && gb.packageFound;
+  $("#gb-add").style.display = gb.installed ? "none" : "";
+  $("#gb-remove").style.display = gb.installed ? "" : "none";
+  $("#gb-add").disabled = gbBusy || !gbCan;
+  $("#gb-remove").disabled = gbBusy;
+  $("#gb-desc").textContent = gb.installed ? "Added. Press Win+G to use it (pin it to keep it on screen in games)."
+    : !gb.windows11 ? "Needs Windows 11 (the widget is an unsigned package, which Windows 10 can't install)."
+    : !gb.packageFound ? "The widget package is missing next to the app; reinstall to get it."
+    : "Save replays, record and open these settings from the Win+G overlay. Adding it asks for administrator once.";
+  $("#gpu").innerHTML = `${esc(state.gpu)}<br>Version ${esc(state.version)}`;
+  $("#about-version").textContent = state.version;
+  $("#upd-version").textContent = state.version;
+  $("#upd-check").disabled = !state.updatesConfigured;
+  if (!state.updatesConfigured)
+    $("#upd-desc").textContent = "This build has no update source (it's set when the project is published).";
+  renderUpdate();
+
+  // footer
+  const dirty = isDirty();
+  $("#save").disabled = !dirty;
+  $("#revert").disabled = !dirty;
+  if (dirty) { $("#status").textContent = "Unsaved changes"; $("#status").className = "status dirty"; }
+  else if ($("#status").className.includes("dirty")) { $("#status").textContent = "No changes"; $("#status").className = "status"; }
+}
+
+// ---------- update changelog ----------
+// The found update: commit lines, then each changed file with its diff folded
+// away. Rebuilt only when the update itself changes, so open diffs stay open.
+let updKey = "";
+const STATUS_LETTER = { added: "A", removed: "D", modified: "M", renamed: "R" };
+function diffHtml(f) {
+  if (!f.patch) return `<span class="dl note">No text diff for this file (binary or too large).</span>`;
+  const lines = f.patch.split("\n").map(l => {
+    const c = l[0] === "+" ? "add" : l[0] === "-" ? "del" : l[0] === "@" ? "hunk" : "";
+    return `<span class="dl ${c}">${esc(l) || " "}</span>`;
+  });
+  if (f.cut) lines.push(`<span class="dl note">The rest of this file's diff is on GitHub.</span>`);
+  return lines.join("");
+}
+function renderUpdate() {
+  const u = state.update;
+  $("#upd-box").hidden = !u;
+  if (!u) { updKey = ""; return; }
+  $("#upd-install").disabled = !!u.busy;
+  $("#upd-install").textContent = u.busy ? "Downloading…" : "Update now";
+  $("#upd-link").style.display = u.hasLink ? "" : "none";
+  const key = JSON.stringify([u.version, u.changes, u.files.map(f => f.name), u.notes]);
+  if (key === updKey) return;
+  updKey = key;
+  $("#upd-title").textContent = `Version ${u.version} is available`;
+  $("#upd-sub").textContent = `You have ${state.version}. It installs quietly and restarts the app; settings, videos and the widget are kept.`;
+  $("#upd-changes").innerHTML = u.changes.map(c => `<li>${esc(c)}</li>`).join("")
+    + (u.moreChanges ? `<li class="more">…and ${u.moreChanges} more</li>` : "")
+    + (!u.changes.length && u.notes ? `<li class="more">${esc(u.notes)}</li>` : "");
+  $("#upd-changes").hidden = !u.changes.length && !u.notes;
+  const count = u.files.length + u.moreFiles;
+  const add = u.files.reduce((a, f) => a + f.add, 0), del = u.files.reduce((a, f) => a + f.del, 0);
+  $("#upd-files").hidden = !count;
+  $("#upd-files").innerHTML = `<div class="files-head"><span>Changed files · ${count}</span>${u.moreFiles ? "" : `<span class="fnum"><span class="plus">+${add}</span> <span class="minus">−${del}</span></span>`}</div>`
+    + u.files.map(f => `<details class="file"><summary><span class="fst ${esc(f.status)}" title="${esc(f.status)}">${STATUS_LETTER[f.status] || "•"}</span>`
+      + `<span class="fname" title="${esc(f.name)}">${esc(f.name)}</span><span class="fnum"><span class="plus">+${f.add}</span> <span class="minus">−${f.del}</span></span></summary>`
+      + `<pre class="diff"><code>${diffHtml(f)}</code></pre></details>`).join("")
+    + (u.moreFiles ? `<div class="files-more">…and ${u.moreFiles} more file${u.moreFiles === 1 ? "" : "s"} (full diff on GitHub)</div>` : "");
+}
+
+function isDirty() {
+  const keys = new Set([...Object.keys(cfg), ...Object.keys(saved)].filter(k => !/^audio\.track\d+$/.test(k)));
+  for (const k of keys) if ((cfg[k] ?? DEFAULTS[k] ?? "") !== (saved[k] ?? DEFAULTS[k] ?? "")) return true;
+  return JSON.stringify(tracks) !== savedTracks;
+}
+
+function save() {
+  if (!isDirty()) return;
+  const lines = Object.entries(cfg).filter(([k]) => !/^audio\.track\d+$/.test(k)).map(([k, v]) => `${k}=${String(v).replace(/[\r\n]/g, " ")}`);
+  tracks.forEach((t, i) => lines.push(`audio.track${i + 1}=${t.join("|")}`));
+  if (!tracks.length) lines.push("audio.track1=");
+  $("#status").textContent = "Saving…";
+  $("#status").className = "status";
+  send("save\n" + lines.join("\n"));
+}
+$("#save").onclick = save;
+$("#revert").onclick = () => { load(state); $("#status").textContent = "Changes undone"; $("#status").className = "status"; };
+
+function load(s) {
+  state = s;
+  saved = { ...s.values };
+  cfg = { ...s.values };
+  tracks = [];
+  for (let i = 1; i <= 16; i++) {
+    const v = cfg["audio.track" + i];
+    if (v === undefined) { if (i === 1) tracks.push(["default_output"]); continue; }
+    const srcs = v.split("|").map(x => x.trim()).filter(Boolean);
+    if (srcs.length) tracks.push(srcs);
+  }
+  savedTracks = JSON.stringify(tracks);
+  // Monitor list.
+  const opts = [["focused", "Follow the game (focused monitor)"], ["primary", "Primary monitor"]]
+    .concat((s.monitors || []).map(m => [m.value, m.label]));
+  const cur = get("capture.monitor");
+  if (!opts.some(o => o[0].toLowerCase() === cur.toLowerCase())) opts.push([cur, cur]);
+  $("#monitor").innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}">${esc(l)}</option>`).join("");
+  render();
+}
+
+if (host) {
+  host.addEventListener("message", (e) => {
+    const m = e.data;
+    if (m.type === "state") {
+      gbBusy = false;
+      // Keep unsaved edits when the app pushes a refresh, unless nothing was edited.
+      if (!state || !isDirty()) load(m.state); else { state = m.state; render(); }
+    } else if (m.type === "saved") {
+      $("#status").textContent = m.message;
+      $("#status").className = "status ok";
+      state = null; // the following state message reloads everything
+    } else if (m.type === "folder") {
+      set(m.key || "general.output_folder", m.path);
+    } else if (m.type === "goto") {
+      // e.g. "See changes" in the update prompt: General > Updates.
+      const nav = $(`.navitem[data-page="${m.page}"]`);
+      if (nav) nav.click();
+      const el = document.getElementById(m.anchor);
+      if (el) setTimeout(() => el.scrollIntoView({ block: "start" }), 60);
+    }
+  });
+  send("ready");
+}
+</script>
+</body>
+</html>

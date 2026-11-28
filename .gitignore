@@ -1,0 +1,21 @@
+# Build output (build_all.ps1 recreates all of it)
+/build/
+/dist/
+/widget/out/
+
+# Third-party downloads (setup.ps1 fetches them)
+/third_party/
+
+# Local reference copy of the original Linux sources (see the link in README)
+/upstream/
+
+# Machine-specific registry backups made while setting up one PC
+# (anchored: Windows is case-insensitive and widget/GameBar/ must stay)
+/gamebar/
+
+# Editor / OS clutter
+.vs/
+.vscode/
+*.user
+Thumbs.db
+desktop.ini

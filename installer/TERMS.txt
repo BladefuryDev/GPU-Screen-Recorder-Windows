@@ -1,0 +1,56 @@
+GPU Screen Recorder for Windows - Terms of use
+==============================================
+
+The short version: it's free, it's open source, do what you like with it.
+Have fun, and happy gaming.
+
+
+What this is
+------------
+A free, open-source Windows port and upgrade of GPU Screen Recorder by dec05eba
+(https://git.dec05eba.com/gpu-screen-recorder/about/). It was made by Alan
+Hexfury and ported with Claude, an AI by Anthropic. It isn't a company product,
+there's nothing to buy, and nobody is collecting anything from you.
+
+
+What you can do
+---------------
+Pretty much anything:
+  - Use it for anything: gaming, videos, streams, work, commercial or not.
+  - Copy it and give it to whoever you like.
+  - Take it apart: decompile it, read it, poke at it, learn from it.
+  - Change it, improve it, build your own thing on top of it.
+
+Alan Hexfury claims no rights over their own additions; take them freely.
+
+
+The one string attached
+-----------------------
+Parts of this program come from GPU Screen Recorder and FFmpeg, which are
+licensed under the GNU General Public License version 3 (GPL-3.0), so the
+program as a whole is GPL-3.0 too. In everyday terms that only matters if you
+share a changed version with others: then you share its source code too, under
+the same license, so the next person gets the same freedom you did.
+Using it, copying it, and tinkering with it for yourself come with no strings.
+The full license text is in LICENSE.txt in the install folder.
+
+
+No warranty
+-----------
+It's provided as is, without warranty of any kind. It's been made with care,
+but if something breaks or a clip doesn't save, nobody is liable for it.
+Keep copies of footage you care about.
+
+
+Other people's stuff
+--------------------
+Games, music and anything else you record belong to their owners. Recording
+them is on you; share responsibly.
+
+The Xbox Game Bar widget uses Microsoft's Game Bar SDK, and the settings window
+uses Microsoft's WebView2, under Microsoft's own terms. "Xbox", "Game Bar",
+"NVIDIA", "NVENC" and "ShadowPlay" are trademarks of their owners; this project
+isn't affiliated with or endorsed by them.
+
+
+Have fun, and happy gaming.

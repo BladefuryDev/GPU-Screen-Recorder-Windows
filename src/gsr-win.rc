@@ -1,0 +1,37 @@
+#include <winver.h>
+#include "version.h"
+
+// App icon (Explorer, Start menu, taskbar, Settings > Apps): first icon resource.
+1 ICON "gsr-win.ico"
+
+// 24 = RT_MANIFEST (the numeric type: the RT_MANIFEST macro needs winuser.h,
+// and without it rc stores the manifest under a custom type Windows ignores).
+1 24 "gsr-win.manifest"
+
+// Settings page, shown in WebView2 (settings_window.cpp)
+101 RCDATA "settings.html"
+
+VS_VERSION_INFO VERSIONINFO
+FILEVERSION GSR_VERSION_MAJOR,GSR_VERSION_MINOR,GSR_VERSION_PATCH,0
+PRODUCTVERSION GSR_VERSION_MAJOR,GSR_VERSION_MINOR,GSR_VERSION_PATCH,0
+FILEOS VOS_NT_WINDOWS32
+FILETYPE VFT_APP
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "CompanyName", "Alan Hexfury"
+            VALUE "FileDescription", "GPU Screen Recorder for Windows"
+            VALUE "ProductName", "GPU Screen Recorder for Windows"
+            VALUE "FileVersion", GSR_VERSION_STR
+            VALUE "ProductVersion", GSR_VERSION_STR
+            VALUE "LegalCopyright", "Alan Hexfury. Ported with Claude (Anthropic). Based on GPU Screen Recorder by dec05eba. GPL-3.0."
+            VALUE "OriginalFilename", "gsr-win.exe"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END

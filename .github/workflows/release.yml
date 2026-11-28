@@ -1,0 +1,104 @@
+# Publishes a release whenever the version in src/version.h changes on main:
+# builds the app, the Game Bar widget and the installer on Windows, then creates
+# the GitHub Release "v<version>" with the installer attached. Installed copies
+# find it through their update check (src/updater.cpp).
+# Pushes that don't change the version publish nothing. Run it by hand from the
+# Actions tab to (re)try a version that has no release yet.
+name: Release
+
+on:
+  push:
+    branches: [main]
+    paths: ["src/version.h"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # history and tags, for the changelog
+
+      - name: Read the version
+        id: version
+        shell: pwsh
+        run: |
+          $m = Select-String -Path src/version.h -Pattern '#define GSR_VERSION_STR "([0-9]+\.[0-9]+\.[0-9]+)"'
+          if (-not $m) { throw "GSR_VERSION_STR not found in src/version.h" }
+          "version=$($m.Matches[0].Groups[1].Value)" >> $env:GITHUB_OUTPUT
+
+      - name: Is this version already released?
+        id: existing
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "v${{ steps.version.outputs.version }}" --repo "${{ github.repository }}" *> $null
+          "exists=$(if ($LASTEXITCODE -eq 0) { 'true' } else { 'false' })" >> $env:GITHUB_OUTPUT
+          if ($LASTEXITCODE -eq 0) { Write-Host "v${{ steps.version.outputs.version }} already exists; nothing to do." }
+          exit 0
+
+      - name: Cache third-party downloads
+        if: steps.existing.outputs.exists == 'false'
+        uses: actions/cache@v4
+        with:
+          path: third_party
+          key: third-party-${{ hashFiles('setup.ps1', 'ffmpeg/**') }}
+
+      - name: Fetch third-party files and build FFmpeg
+        if: steps.existing.outputs.exists == 'false'
+        shell: pwsh
+        run: ./setup.ps1
+
+      - name: Build app, widget and installer
+        if: steps.existing.outputs.exists == 'false'
+        shell: pwsh
+        run: ./build_all.ps1
+
+      - name: Publish the release
+        if: steps.existing.outputs.exists == 'false'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = "${{ steps.version.outputs.version }}"
+          $setup = "dist/GPU-Screen-Recorder-Setup-$v.exe"
+          if (-not (Test-Path $setup)) { throw "$setup was not built" }
+
+          $PSNativeCommandUseErrorActionPreference = $false  # no earlier tag is fine
+          # Short changelog since the previous release: commit lines, then the
+          # changed files with their +/- counts. (The app shows the same, with
+          # a diff per file, before it updates.)
+          $prev = git describe --tags --abbrev=0 --match "v[0-9]*" 2>$null
+          $lines = @()
+          if ($prev) {
+            $subjects = @(git log --no-merges --format=%s "$prev..HEAD" | Select-Object -Unique)
+            $lines += "## What's new"
+            $lines += ($subjects | Select-Object -First 15 | ForEach-Object { "- $_" })
+            if ($subjects.Count -gt 15) { $lines += "- ...and $($subjects.Count - 15) more" }
+            $files = @(git diff --numstat --no-renames "$prev" HEAD)
+            $lines += ""
+            $lines += "## Changed files ($($files.Count))"
+            foreach ($f in ($files | Select-Object -First 30)) {
+              $add, $del, $name = $f -split "`t", 3
+              $lines += if ($add -eq "-") { "- ``$name`` (binary)" } else { "- ``$name`` +$add -$del" }
+            }
+            if ($files.Count -gt 30) { $lines += "- ...and $($files.Count - 30) more" }
+            $lines += ""
+            $lines += "[Full diff](https://github.com/${{ github.repository }}/compare/$prev...v$v)"
+          } else {
+            $lines += "First release."
+          }
+          $lines += ""
+          $lines += "**Install / update:** run ``GPU-Screen-Recorder-Setup-$v.exe``; it updates an existing install in place. Installed copies offer the update by themselves on their next launch. Windows may say ""Unknown publisher"" because the installer isn't code-signed."
+          $notes = $lines -join "`n"
+          gh release create "v$v" $setup --repo "${{ github.repository }}" --target "${{ github.sha }}" `
+            --title "GPU Screen Recorder $v" --notes $notes
