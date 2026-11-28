@@ -197,6 +197,7 @@ private:
     void save_replay(int seconds);
     void toggle_record();
     std::wstring output_dir_for_now();
+    void add_tray_icon();
     void update_tray();
     // |click_path|: file to show in Explorer (selected) when the notification is clicked.
     void notify(const std::wstring &title, const std::wstring &text, bool error = false, const std::wstring &click_path = L"");
@@ -642,8 +643,17 @@ void App::notify(const std::wstring &title, const std::wstring &text, bool error
     Shell_NotifyIconW(NIM_MODIFY, &nid_);
 }
 
+// Adds the tray icon with click messages and the hover name. NOTIFYICON_VERSION_4
+// (rich click messages) hides the standard tooltip unless NIF_SHOWTIP is set.
+void App::add_tray_icon() {
+    nid_.uFlags = NIF_ICON | NIF_TIP | NIF_SHOWTIP | NIF_MESSAGE;
+    Shell_NotifyIconW(NIM_ADD, &nid_);
+    nid_.uVersion = NOTIFYICON_VERSION_4;
+    Shell_NotifyIconW(NIM_SETVERSION, &nid_);
+}
+
 void App::update_tray() {
-    nid_.uFlags = NIF_ICON | NIF_TIP;
+    nid_.uFlags = NIF_ICON | NIF_TIP | NIF_SHOWTIP;
     nid_.hIcon = icons_[recording_ ? 2 : replay_on_ ? 1 : 0];
     std::wstring tip = L"GPU Screen Recorder";
     if(recording_) tip += L"\nRecording";
@@ -1351,7 +1361,7 @@ void App::show_menu() {
 LRESULT App::handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
     if(msg == taskbar_created_msg_ && taskbar_created_msg_ != 0) {
         // Explorer restarted: put the icon back.
-        Shell_NotifyIconW(NIM_ADD, &nid_);
+        add_tray_icon();
         update_tray();
         return 0;
     }
@@ -1577,13 +1587,10 @@ int App::run(HINSTANCE instance, bool open_settings_at_start) {
     nid_.cbSize = sizeof(nid_);
     nid_.hWnd = hwnd_;
     nid_.uID = 1;
-    nid_.uFlags = NIF_ICON | NIF_TIP | NIF_MESSAGE;
     nid_.uCallbackMessage = WM_TRAY;
     nid_.hIcon = icons_[0];
     wcscpy_s(nid_.szTip, L"GPU Screen Recorder");
-    Shell_NotifyIconW(NIM_ADD, &nid_);
-    nid_.uVersion = NOTIFYICON_VERSION_4;
-    Shell_NotifyIconW(NIM_SETVERSION, &nid_);
+    add_tray_icon();
 
     register_hotkeys();
     register_url_protocol();
