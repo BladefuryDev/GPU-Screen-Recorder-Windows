@@ -34,7 +34,14 @@ PrivilegesRequired=admin
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19041
-WizardStyle=modern
+; Light or dark like Windows. Pictures from tools\make_installer_art.py, several
+; sizes each so Setup can pick the sharpest for the display scaling.
+WizardStyle=modern dynamic
+WizardImageFile={#Root}\installer\art\wizard-*.png
+WizardSmallImageFile={#Root}\installer\art\small-*.png
+; Without these, Windows' dark mode would get Inno's built-in pictures.
+WizardImageFileDynamicDark={#Root}\installer\art\wizard-*.png
+WizardSmallImageFileDynamicDark={#Root}\installer\art\small-*.png
 SetupIconFile={#Root}\src\gsr-win.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
