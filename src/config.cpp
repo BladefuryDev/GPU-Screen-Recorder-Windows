@@ -41,7 +41,7 @@ resolution = native
 cursor = true
 
 [video]
-; h264, hevc or av1 (av1 needs an RTX 40 series or newer)
+; h264, hevc or av1 (av1 needs an RTX 40 / Radeon RX 7000 series or newer)
 codec = h264
 ; cbr = fixed bitrate (steady RAM use for the replay buffer, ShadowPlay style)
 ; vbr = constant quality with a variable bitrate
@@ -97,6 +97,17 @@ toggle_record = Alt+F9
 ; Win+Alt+G = save replay, Win+Alt+R = start/stop recording. (Win+G still
 ; opens the Game Bar overlay.)
 gamebar_shortcuts = true
+
+[overlay]
+; A small icon in a corner of the recorded screen, ShadowPlay style: the ring
+; while Instant Replay runs, the ring with the green dot while recording,
+; nothing when neither runs. It never shows up in your videos.
+enabled = true
+; top_left, top_right, bottom_left or bottom_right
+corner = top_right
+; Distance from that corner's edges, in pixels at 100% display scaling
+offset_x = 16
+offset_y = 16
 )";
 
 std::wstring config_path() {
@@ -338,6 +349,13 @@ Config load_config(const std::wstring &path) {
     c.hk_toggle_replay     = parse_hotkey(get("hotkeys.toggle_replay", "Alt+Shift+F10"));
     c.hk_toggle_record     = parse_hotkey(get("hotkeys.toggle_record", "Alt+F9"));
     c.gamebar_shortcuts    = parse_bool(get("hotkeys.gamebar_shortcuts", "true"), true);
+
+    c.overlay_enabled = parse_bool(get("overlay.enabled", "true"), true);
+    const std::string corner = lower(get("overlay.corner", "top_right"));
+    c.overlay_corner = corner == "top_left" ? OverlayCorner::TopLeft : corner == "bottom_left" ? OverlayCorner::BottomLeft :
+                       corner == "bottom_right" ? OverlayCorner::BottomRight : OverlayCorner::TopRight;
+    c.overlay_offset_x = get_int("overlay.offset_x", 16, 0, 4000);
+    c.overlay_offset_y = get_int("overlay.offset_y", 16, 0, 4000);
     return c;
 }
 

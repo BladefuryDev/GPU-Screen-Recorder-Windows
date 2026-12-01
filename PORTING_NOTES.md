@@ -60,6 +60,12 @@ platform-free, and that part is ported closely:
   waits until its buffer is primed again before it plays, so audio coming back
   after silence doesn't crackle. Default device changes (headphones) are
   followed automatically.
+- **Status indicator** (`src/overlay.cpp`), ShadowPlay's corner icon rather than
+  anything upstream has: a layered, click-through, never-activated topmost
+  window drawn with UpdateLayeredWindow, on the monitor being captured.
+  `SetWindowDisplayAffinity(WDA_EXCLUDEFROMCAPTURE)` keeps it out of Desktop
+  Duplication, so it isn't in the videos it reports on. A 1 s timer follows
+  monitor switches and DPI changes and re-asserts topmost.
 - **Control: tray icon + RegisterHotKey + single-instance IPC.** Replaces
   upstream's signals (SIGUSR1 = save replay, etc.). `gsr-win.exe --save-replay`
   sent from a second process does the same thing as the hotkey, so Stream Deck

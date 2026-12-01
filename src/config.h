@@ -13,6 +13,8 @@ enum class BitrateMode { CBR, VBR, QP };
 // Upstream gsr_video_quality.
 enum class VideoQuality { Medium, High, VeryHigh, Ultra };
 enum class Tune { Performance, Quality };
+// Where the on-screen status indicator sits (overlay.cpp).
+enum class OverlayCorner { TopLeft, TopRight, BottomLeft, BottomRight };
 
 struct Hotkey {
     unsigned modifiers = 0; // MOD_ALT | MOD_CONTROL | MOD_SHIFT | MOD_WIN
@@ -70,6 +72,12 @@ struct Config {
     Hotkey hk_toggle_record;
     // Take over Game Bar's Win+Alt+G (save replay) and Win+Alt+R (record).
     bool gamebar_shortcuts = true;
+
+    // [overlay] status indicator: ring = Instant Replay, ring + dot = recording
+    bool overlay_enabled = true;
+    OverlayCorner overlay_corner = OverlayCorner::TopRight;
+    int overlay_offset_x = 16;         // from the corner's edges, in pixels at 100% scaling
+    int overlay_offset_y = 16;
 };
 
 // Loads the config, writing a commented default file first if none exists.

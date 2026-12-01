@@ -126,6 +126,22 @@ footer .status.dirty { color: var(--warn); }
 footer .status.ok { color: var(--accent); }
 .kbd { font-size: 11.5px; color: var(--faint); }
 
+/* Indicator corner picker: a little screen with a button in each corner */
+.seg.corners { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; width: 108px; height: 66px; padding: 5px; gap: 0; border-radius: 6px; }
+.seg.corners button { padding: 0; display: flex; border-radius: 4px; }
+.seg.corners button::after { content: ""; width: 12px; height: 12px; border-radius: 50%; border: 2px solid #8a8a93; margin: 4px; box-sizing: border-box; }
+.seg.corners button[data-v="top_left"] { justify-content: flex-start; align-items: flex-start; }
+.seg.corners button[data-v="top_right"] { justify-content: flex-end; align-items: flex-start; }
+.seg.corners button[data-v="bottom_left"] { justify-content: flex-start; align-items: flex-end; }
+.seg.corners button[data-v="bottom_right"] { justify-content: flex-end; align-items: flex-end; }
+.seg.corners button.on { background: none; box-shadow: none; }
+.seg.corners button.on::after { border-color: #ebebeb; background: radial-gradient(circle, var(--accent) 0 40%, transparent 45%); }
+.offsets { display: flex; align-items: center; gap: 8px; }
+.offsets input { width: 80px; }
+.ind-preview { display: inline-flex; gap: 14px; align-items: center; font-size: 12.5px; color: var(--muted); }
+.ind-icon { width: 16px; height: 16px; border-radius: 50%; border: 2.5px solid #ebebeb; display: inline-grid; place-items: center; vertical-align: -3px; margin-right: 6px; }
+.ind-icon.rec::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+
 /* Update changelog */
 .row[hidden], [hidden] { display: none !important; }
 .upd-head { display: flex; align-items: center; gap: 10px; }
@@ -359,6 +375,33 @@ pre.diff code { display: inline-block; min-width: 100%; font: inherit; }
         <label class="toggle"><input type="checkbox" data-key="general.game_folders"><span></span></label>
       </div>
     </div>
+    <h2>On-screen indicator</h2>
+    <div class="card">
+      <div class="row">
+        <div class="label">
+          <div class="title">Show a status icon in a screen corner</div>
+          <div class="desc">ShadowPlay style, on the screen being recorded. Never shows up in your videos.
+            <div class="ind-preview" style="margin-top:6px"><span><span class="ind-icon"></span>Instant Replay on</span><span><span class="ind-icon rec"></span>Recording</span><span>No icon: neither running</span></div>
+          </div>
+        </div>
+        <label class="toggle"><input type="checkbox" data-key="overlay.enabled"><span></span></label>
+      </div>
+      <div class="row" id="ind-corner-row">
+        <div class="label"><div class="title">Corner</div></div>
+        <div class="seg corners" data-key="overlay.corner">
+          <button data-v="top_left" title="Top left"></button><button data-v="top_right" title="Top right"></button>
+          <button data-v="bottom_left" title="Bottom left"></button><button data-v="bottom_right" title="Bottom right"></button>
+        </div>
+      </div>
+      <div class="row" id="ind-offset-row">
+        <div class="label"><div class="title">Distance from the corner</div><div class="desc">In pixels at 100% display scaling; larger screens scale it up.</div></div>
+        <div class="offsets">
+          <span class="note">Sideways</span><input type="number" data-key="overlay.offset_x" min="0" max="4000" step="1">
+          <span class="note">Up/down</span><input type="number" data-key="overlay.offset_y" min="0" max="4000" step="1">
+        </div>
+      </div>
+    </div>
+
     <h2>Xbox Game Bar</h2>
     <div class="card">
       <div class="row">
@@ -471,6 +514,7 @@ const DEFAULTS = {
   "replay.seconds": "300", "replay.storage": "ram", "replay.folder": "",
   "hotkeys.save_replay": "Alt+F10", "hotkeys.save_replay_1min": "Alt+F11", "hotkeys.save_replay_10min": "Alt+F12",
   "hotkeys.toggle_replay": "Alt+Shift+F10", "hotkeys.toggle_record": "Alt+F9", "hotkeys.gamebar_shortcuts": "true",
+  "overlay.enabled": "true", "overlay.corner": "top_right", "overlay.offset_x": "16", "overlay.offset_y": "16",
 };
 const HOTKEYS = [
   ["hotkeys.save_replay", "Save replay", "The whole Instant Replay buffer."],
@@ -747,6 +791,10 @@ function render() {
   $("#exclude-title").textContent = excluded ? `Leave ${sourceName("app:" + desk[0].slice(15))} out of Desktop audio`
                                   : apps.length === 1 ? `Leave ${sourceName(apps[0][0])} out of Desktop audio` : "Leave an app out of Desktop audio";
   $("#exclude-desc").textContent = canExclude ? "So it isn't on two tracks at once." : "Tick Desktop audio and exactly one app (Windows can leave out one app).";
+
+  // on-screen indicator
+  $("#ind-corner-row").classList.toggle("disabled", !bool("overlay.enabled"));
+  $("#ind-offset-row").classList.toggle("disabled", !bool("overlay.enabled"));
 
   // hotkeys, general
   if (!listening) renderHotkeys();

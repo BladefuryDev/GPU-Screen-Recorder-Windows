@@ -12,6 +12,11 @@ GPU, on any monitor, from a small tray app.
   Instant Replay on the same encoder, so there's no extra cost.
 - **Any monitor**: records the monitor your game is on and follows it if you
   move to another screen (or pin it to one monitor in the settings).
+- **On-screen indicator**, ShadowPlay style: a small ring in a corner of the
+  recorded screen while Instant Replay runs, the ring with the green dot while
+  recording, nothing when neither runs. Corner and distance in Settings >
+  General. It's click-through and never shows up in your videos (it can't
+  appear over old exclusive-fullscreen games; borderless is fine).
 - **Per-game folders**: `Videos\GPU Screen Recorder\<Game>\Replay_2026-11-27_20-15-03.mp4`.
 - **GPU only**: Desktop Duplication -> D3D11 video processor -> NVENC (NVIDIA)
   or AMF (AMD). The frames never touch the CPU.

@@ -52,6 +52,8 @@ public:
     std::wstring recording_path() const;
 
     const std::string &monitor_name() const { return monitor_name_; }
+    // The monitor being captured right now (changes when it follows the game).
+    HMONITOR current_monitor() const { return current_monitor_.load(); }
 
 private:
     void video_thread_main();
@@ -68,6 +70,7 @@ private:
     PacketRouter router_;
     int width_ = 0, height_ = 0;
     std::string monitor_name_;
+    std::atomic<HMONITOR> current_monitor_{nullptr};
 
     double start_time_ = 0.0;
     std::thread video_thread_;

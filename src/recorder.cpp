@@ -46,6 +46,7 @@ bool Recorder::start(const Config &config, const RecorderCallbacks &callbacks, s
     if(SUCCEEDED(device_.As(&dxgi_device)))
         dxgi_device->SetGPUThreadPriority(7);
 
+    current_monitor_ = monitor.monitor;
     if(!capture_.init(device_.Get(), monitor, config.cursor))
         return fail("Could not capture monitor " + monitor_name_ + " (desktop duplication failed).");
 
@@ -158,6 +159,7 @@ void Recorder::video_thread_main() {
                     if(m.monitor != fg)
                         continue;
                     if(capture_.switch_monitor(m)) {
+                        current_monitor_ = m.monitor;
                         converted_frame = (uint64_t)-1;
                         rejected_monitor = nullptr;
                     } else {

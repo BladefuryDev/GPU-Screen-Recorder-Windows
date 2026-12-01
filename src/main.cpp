@@ -11,6 +11,7 @@
 //   gsr-win.exe --replay-test <warm> <save> <dir> [monitor] fill the buffer, save, exit
 //   gsr-win.exe --list                           monitors and audio devices
 //   gsr-win.exe --update-test <owner/repo> <version>  update check + changelog as that version
+//   gsr-win.exe --overlay-test <seconds> [monitor]   status icon: ring, then ring + dot
 //   GSR_TEST_UPDATE=<owner/repo>@<version>   the app's own update check acts as that
 //                                            version against that repo (testing)
 
@@ -23,6 +24,7 @@
 #include "version.h"
 #include "updater.h"
 #include "ffmpeg_loader.h"
+#include "overlay.h"
 #include <commctrl.h> // TASKDIALOGCONFIG (the function itself is looked up at runtime)
 
 #include <shellapi.h>
@@ -199,6 +201,11 @@ private:
     std::wstring output_dir_for_now();
     void add_tray_icon();
     void update_tray();
+    // The on-screen indicator for the current state (also on the timer, to follow
+    // the recorded monitor and stay on top).
+    void update_overlay();
+    StatusOverlay overlay_;
+    int overlay_ticks_ = 0;
     // |click_path|: file to show in Explorer (selected) when the notification is clicked.
     void notify(const std::wstring &title, const std::wstring &text, bool error = false, const std::wstring &click_path = L"");
     std::wstring notify_click_path_;
@@ -662,6 +669,12 @@ void App::update_tray() {
     wcsncpy_s(nid_.szTip, tip.c_str(), _TRUNCATE);
     Shell_NotifyIconW(NIM_MODIFY, &nid_);
     write_widget_status();
+    update_overlay();
+}
+
+void App::update_overlay() {
+    const OverlayState state = recording_ ? OverlayState::Recording : replay_on_ ? OverlayState::Replay : OverlayState::Hidden;
+    overlay_.update(instance_, state, session_ ? session_->current_monitor() : nullptr, config_);
 }
 
 bool App::autostart_enabled() {
@@ -1520,6 +1533,8 @@ LRESULT App::handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 return 0;
             }
             widget_tick();
+            if(++overlay_ticks_ % 4 == 0) // once a second
+                update_overlay();
             return 0;
 
         case WM_UPDATE_CHECKED:
@@ -1556,6 +1571,7 @@ LRESULT App::handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
         case WM_DESTROY:
             KillTimer(hwnd, 1);
             settings_.close(); // while messages still flow; WebView2 needs them to shut down
+            overlay_.destroy();
             if(!widget_dir_.empty())
                 DeleteFileW((widget_dir_ + L"\\status.ini").c_str()); // widget shows "not running" at once
             unregister_hotkeys();
@@ -1636,6 +1652,36 @@ void attach_console() {
 
 // --update-test <owner/repo> <version>: the update check and changelog as if this
 // were <version>, printed.
+// --overlay-test <seconds> [monitor]: the status icon as configured, on |monitor|
+// (default: the right-most one): Instant Replay for the first half, then recording.
+int run_overlay_test(HINSTANCE instance, int seconds, const std::string &monitor_setting) {
+    const Config config = load_config(config_path());
+    HMONITOR monitor = nullptr;
+    MonitorInfo found;
+    if(!monitor_setting.empty() && find_monitor(monitor_setting, found)) {
+        monitor = found.monitor;
+    } else {
+        LONG best = LONG_MIN;
+        for(const MonitorInfo &m : enumerate_monitors())
+            if(m.rect.left > best) { best = m.rect.left; monitor = m.monitor; }
+    }
+    StatusOverlay overlay;
+    const ULONGLONG end = GetTickCount64() + (ULONGLONG)std::max(seconds, 1) * 1000;
+    const ULONGLONG half = GetTickCount64() + (ULONGLONG)std::max(seconds, 1) * 500;
+    while(GetTickCount64() < end) {
+        const OverlayState state = GetTickCount64() < half ? OverlayState::Replay : OverlayState::Recording;
+        overlay.update(instance, state, monitor, config);
+        MSG msg;
+        while(PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
+            TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+        Sleep(50);
+    }
+    printf("overlay shown for %d s\n", seconds);
+    return 0;
+}
+
 int run_update_test(const std::string &repo, const std::string &current) {
     const UpdateInfo u = check_for_update_from(repo, current);
     if(!u.error.empty()) {
@@ -1783,7 +1829,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     }
 
     const std::wstring data_dir = app_data_dir();
-    const bool test_mode = arg1 == L"--record" || arg1 == L"--replay-test" || arg1 == L"--list" || arg1 == L"--update-test";
+    const bool test_mode = arg1 == L"--record" || arg1 == L"--replay-test" || arg1 == L"--list" || arg1 == L"--update-test" ||
+                           arg1 == L"--overlay-test";
     log_open(data_dir + (test_mode ? L"\\gsr-test.log" : L"\\gsr.log"));
     if(test_mode)
         attach_console();
@@ -1792,6 +1839,8 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
 
     if(arg1 == L"--list")
         return run_list();
+    if(arg1 == L"--overlay-test" && argc >= 3)
+        return run_overlay_test(instance, _wtoi(argv[2]), argc >= 4 ? to_utf8(argv[3]) : "");
     if(arg1 == L"--update-test" && argc >= 4)
         return run_update_test(to_utf8(argv[2]), to_utf8(argv[3]));
 

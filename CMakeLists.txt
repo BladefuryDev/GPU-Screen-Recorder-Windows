@@ -24,6 +24,7 @@ add_executable(gsr-win WIN32
     src/settings_window.cpp
     src/updater.cpp
     src/ffmpeg_loader.cpp
+    src/overlay.cpp
     src/gsr-win.rc
 )
 
