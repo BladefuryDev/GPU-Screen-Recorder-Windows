@@ -442,18 +442,50 @@ struct App : ApplicationT<App> {
             show();
             return;
         }
-        // Game Bar: create the widget object exactly once, on the launch activation.
-        if(widget_args.IsLaunchActivation() && !widget) {
-            Frame frame;
-            frame.Content(view.build());
-            frame.Background(brush(0xB0, 0x1C, 0x1C, 0x1E)); // see-through, like Game Bar's own widgets
-            Window::Current().Content(frame);
-            ui_built = true;
-            widget = XboxGameBarWidget(widget_args, Window::Current().CoreWindow(), frame);
-            g_widget = widget;
-            Window::Current().Activate();
+        // Game Bar: a launch activation means a (new) Game Bar session wants the
+        // widget. Normally that's a fresh process, but if Game Bar restarted while
+        // this one lived on, the old widget object belongs to the dead session:
+        // build everything again for the new one (skipping it left a gray widget).
+        if(widget_args.IsLaunchActivation()) {
+            if(widget)
+                widget_log(L"launch activation while already set up (Game Bar restarted?): rebuilding");
+            build_widget(widget_args);
         }
     }
+
+    // A fresh view, frame and XboxGameBarWidget for this Game Bar session.
+    void build_widget(XboxGameBarWidgetActivatedEventArgs const &args) {
+        if(view.timer)
+            view.timer.Stop();
+        view = WidgetView{};
+        Frame frame;
+        frame.Content(view.build());
+        frame.Background(brush(0xB0, 0x1C, 0x1C, 0x1E)); // see-through, like Game Bar's own widgets
+        Window::Current().Content(frame);
+        ui_built = true;
+        widget = XboxGameBarWidget(args, Window::Current().CoreWindow(), frame);
+        g_widget = widget;
+        watch_close();
+        Window::Current().Activate();
+    }
+
+    // When Game Bar closes the widget (or exits), end this process, so the next
+    // Game Bar session always starts the widget fresh instead of reusing a
+    // process tied to the old one.
+    void watch_close() {
+        if(close_watched)
+            return;
+        close_watched = true;
+        Window::Current().Closed([this](auto &&, auto &&) {
+            widget_log(L"window closed: ending the widget process");
+            if(view.timer)
+                view.timer.Stop();
+            widget = nullptr;
+            g_widget = nullptr;
+            Application::Current().Exit();
+        });
+    }
+    bool close_watched = false;
 };
 
 int __stdcall wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {

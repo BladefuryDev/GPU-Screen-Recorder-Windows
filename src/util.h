@@ -23,6 +23,8 @@ enum class LogLevel { Info, Warning, Error };
 
 // Opens the log file (truncated each launch). Safe to call once at startup.
 void log_open(const std::wstring &path);
+// The file the log actually went to (empty if none could be opened).
+std::wstring log_path();
 // Also print log lines to stdout (used by the command-line test modes).
 void log_to_stdout(bool enable);
 // printf-style log line, thread safe.

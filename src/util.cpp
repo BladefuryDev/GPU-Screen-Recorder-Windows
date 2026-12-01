@@ -23,11 +23,45 @@ static std::mutex g_log_mutex;
 static FILE *g_log_file = nullptr;
 static bool g_log_stdout = false;
 
+static std::wstring g_log_path;
+
+// Opens |path| fresh. Other writers stay locked out (a second copy of the app
+// mustn't wipe the running one's log), but a program that briefly has the file
+// open (search indexer, a scanner at sign-in) used to make this fail silently and
+// leave the whole run without a log: now it retries for 2 s, then falls back to
+// gsr-2.log / gsr-3.log next to it.
 void log_open(const std::wstring &path) {
     std::lock_guard<std::mutex> lock(g_log_mutex);
     if(g_log_file)
         fclose(g_log_file);
-    g_log_file = _wfsopen(path.c_str(), L"w", _SH_DENYWR);
+    g_log_file = nullptr;
+    g_log_path.clear();
+    for(int attempt = 0; attempt < 20 && !g_log_file; ++attempt) {
+        if(attempt)
+            Sleep(100);
+        g_log_file = _wfsopen(path.c_str(), L"w", _SH_DENYWR);
+    }
+    std::wstring opened = path;
+    const size_t dot = path.find_last_of(L'.');
+    for(int n = 2; n <= 3 && !g_log_file; ++n) {
+        opened = path.substr(0, dot) + L"-" + std::to_wstring(n) + (dot == std::wstring::npos ? L"" : path.substr(dot));
+        g_log_file = _wfsopen(opened.c_str(), L"w", _SH_DENYWR);
+    }
+    if(!g_log_file) {
+        OutputDebugStringW((L"gsr-win: no log file could be opened at " + path + L"\n").c_str());
+        return;
+    }
+    g_log_path = opened;
+    if(opened != path) {
+        const std::string note = "(" + to_utf8(path) + " was in use by another program, so this run logs here)\n";
+        fputs(note.c_str(), g_log_file);
+        fflush(g_log_file);
+    }
+}
+
+std::wstring log_path() {
+    std::lock_guard<std::mutex> lock(g_log_mutex);
+    return g_log_path;
 }
 
 void log_to_stdout(bool enable) {

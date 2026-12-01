@@ -902,7 +902,7 @@ void App::open_thing(const std::string &what) {
     if(what == "config") {
         ShellExecuteW(nullptr, L"open", L"notepad.exe", (L"\"" + config_path() + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
     } else if(what == "log") {
-        ShellExecuteW(nullptr, L"open", L"notepad.exe", (L"\"" + app_data_dir() + L"\\gsr.log\"").c_str(), nullptr, SW_SHOWNORMAL);
+        ShellExecuteW(nullptr, L"open", L"notepad.exe", (L"\"" + log_path() + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
     } else if(what == "folder") {
         create_directories(config_.output_folder);
         ShellExecuteW(nullptr, L"open", config_.output_folder.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
@@ -1417,7 +1417,7 @@ LRESULT App::handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 swprintf(secs, 32, L"%.0f s", e->seconds);
                 notify(L"Replay saved (" + std::wstring(secs) + L")", e->path + L"\nClick to show it in its folder.", false, e->path);
             } else {
-                notify(L"Replay not saved", L"Click to open the log.", true, app_data_dir() + L"\\gsr.log");
+                notify(L"Replay not saved", L"Click to open the log.", true, log_path());
             }
             return 0;
         }
@@ -1432,7 +1432,7 @@ LRESULT App::handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 if(config_.sounds) play(sound_stop());
                 notify(L"Recording saved", e->path + L"\nClick to show it in its folder.", false, e->path);
             } else {
-                notify(L"Recording failed", L"Click to open the log.", true, app_data_dir() + L"\\gsr.log");
+                notify(L"Recording failed", L"Click to open the log.", true, log_path());
             }
             return 0;
         }
@@ -1501,7 +1501,7 @@ LRESULT App::handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     ShellExecuteW(nullptr, L"open", L"notepad.exe", (L"\"" + config_path() + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
                     break;
                 case ID_OPEN_LOG:
-                    ShellExecuteW(nullptr, L"open", L"notepad.exe", (L"\"" + app_data_dir() + L"\\gsr.log\"").c_str(), nullptr, SW_SHOWNORMAL);
+                    ShellExecuteW(nullptr, L"open", L"notepad.exe", (L"\"" + log_path() + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
                     break;
                 case ID_RELOAD:
                     if(restart_session(L"Settings reloaded")) {
