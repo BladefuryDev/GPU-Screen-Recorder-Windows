@@ -14,6 +14,11 @@
 //   gsr-win.exe --overlay-test <seconds> [monitor]   status icon: ring, then ring + dot
 //   GSR_TEST_UPDATE=<owner/repo>@<version>   the app's own update check acts as that
 //                                            version against that repo (testing)
+//   GSR_TEST_SIDE_BY_SIDE=1   run the tray app beside an installed copy: own instance
+//                             lock and window, log gsr-sbs.log, no hotkeys, Game Bar
+//                             shortcuts, widget link, link handler, update check or overlay
+//   GSR_TEST_FAIL_STARTS=<n>  the first n session starts fail (Instant Replay retry)
+//   GSR_TEST_FATAL_AFTER=<s>  one session error s seconds after Instant Replay is on
 
 #include "util.h"
 #include "config.h"
@@ -53,8 +58,15 @@ using namespace gsr;
 
 namespace {
 
+// Both change under GSR_TEST_SIDE_BY_SIDE, so a test copy can't reach the real one.
 const wchar_t *kWindowClass = L"GSRWindowsTrayWindow";
 const wchar_t *kMutexName = L"Local\\GSRWindowsSingleInstance";
+bool g_side_by_side = false;
+
+int env_int(const wchar_t *name) {
+    wchar_t value[32] = {};
+    return GetEnvironmentVariableW(name, value, 32) ? _wtoi(value) : 0;
+}
 const wchar_t *kRunKey = L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const wchar_t *kRunValue = L"GPU Screen Recorder";
 
@@ -77,7 +89,7 @@ enum Command : WPARAM {
 enum MenuId : UINT {
     ID_REPLAY_TOGGLE = 100, ID_SAVE_REPLAY, ID_SAVE_1MIN, ID_SAVE_10MIN, ID_RECORD_TOGGLE,
     ID_OPEN_FOLDER, ID_OPEN_SETTINGS, ID_RELOAD, ID_OPEN_LOG, ID_AUTOSTART, ID_EXIT,
-    ID_AUDIO_MIX, ID_AUDIO_EXCLUDE, ID_SETTINGS,
+    ID_AUDIO_MIX, ID_AUDIO_EXCLUDE, ID_SETTINGS, ID_OPEN_PREVIOUS_LOG,
     ID_AUDIO_BASE = 1000, // + index into menu_audio_sources_
 };
 
@@ -193,9 +205,24 @@ private:
     bool update_asked_ = false;
     bool update_busy_ = false;
     void unregister_hotkeys();
-    bool ensure_session();
+    // |error| gets the reason when it fails; |quiet| leaves the notification to the caller.
+    bool ensure_session(std::string *error = nullptr, bool quiet = false);
     void stop_session_if_idle();
     void set_replay(bool on);
+    // Instant Replay that should be on but couldn't start (right after sign-in the
+    // display or audio may not be ready, or the session hit an error): tried again
+    // every 5 s for a minute, then every 30 s, until it runs or is turned off.
+    void schedule_replay_retry(const std::string &error);
+    void retry_replay_if_due();
+    bool replay_active() const { return replay_on_ || replay_wanted_; }
+    bool replay_wanted_ = false;       // on, or waiting to start
+    double replay_retry_at_ = 0.0;     // clock_seconds() of the next try, 0 = none
+    int replay_failures_ = 0;          // tries that failed since it was wanted
+    bool replay_failure_noticed_ = false; // told the user it's waiting, so tell them when it runs
+    double last_fatal_notice_ = -1e9;
+    // The tray icon can't be added while Explorer is still starting at sign-in.
+    bool tray_added_ = false;
+    double next_tray_try_ = 0.0;
     void save_replay(int seconds);
     void toggle_record();
     std::wstring output_dir_for_now();
@@ -293,6 +320,10 @@ LRESULT CALLBACK wnd_proc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
 void App::load_settings() {
     config_ = load_config(config_path());
+    if(g_side_by_side) {
+        config_.overlay_enabled = false; // the installed copy draws its own
+        config_.sounds = false;
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -389,7 +420,7 @@ void App::unregister_hotkeys() {
     }
 }
 
-bool App::ensure_session() {
+bool App::ensure_session(std::string *error_out, bool quiet) {
     if(session_)
         return true;
     auto session = std::make_unique<Recorder>();
@@ -405,12 +436,43 @@ bool App::ensure_session() {
         PostMessageW(hwnd, WM_SESSION_FATAL, 0, (LPARAM)new Event{ false, L"", 0.0, message });
     };
     std::string error;
-    if(!session->start(config_, cb, &error)) {
-        notify(L"Can't start recording", to_wide(error), true);
+    static int test_failures_left = env_int(L"GSR_TEST_FAIL_STARTS");
+    const bool test_fail = test_failures_left > 0;
+    if(test_fail) {
+        --test_failures_left;
+        error = "test: session start refused (GSR_TEST_FAIL_STARTS)";
+    }
+    if(test_fail || !session->start(config_, cb, &error)) {
+        if(error.empty())
+            error = "unknown error";
+        if(error_out)
+            *error_out = error;
+        if(!quiet)
+            notify(L"Can't start recording", to_wide(error), true);
         return false;
     }
     session_ = std::move(session);
     return true;
+}
+
+void App::schedule_replay_retry(const std::string &error) {
+    ++replay_failures_;
+    const double delay = replay_failures_ <= 12 ? 5.0 : 30.0;
+    replay_retry_at_ = clock_seconds() + delay;
+    // Every failure for the first minute, then every tenth, so a long wait can't flood the log.
+    if(replay_failures_ <= 12 || replay_failures_ % 10 == 0)
+        GSR_WARN("Instant Replay couldn't start (try %d): %s; trying again in %.0f s", replay_failures_, error.c_str(), delay);
+    if(!replay_failure_noticed_) {
+        replay_failure_noticed_ = true;
+        notify(L"Instant Replay is waiting", to_wide(error) + L"\nTrying again every few seconds.", true);
+    }
+}
+
+void App::retry_replay_if_due() {
+    if(replay_wanted_ && !replay_on_ && replay_retry_at_ > 0.0 && clock_seconds() >= replay_retry_at_) {
+        replay_retry_at_ = 0.0;
+        set_replay(true);
+    }
 }
 
 void App::stop_session_if_idle() {
@@ -419,14 +481,36 @@ void App::stop_session_if_idle() {
 }
 
 void App::set_replay(bool on) {
+    if(!on && replay_wanted_ && !replay_on_) {
+        // Turned off while it was waiting to start: stop trying.
+        replay_wanted_ = false;
+        replay_retry_at_ = 0.0;
+        replay_failures_ = 0;
+        replay_failure_noticed_ = false;
+        GSR_INFO("Instant Replay off (it was waiting to start)");
+        update_tray();
+        return;
+    }
     if(on == replay_on_)
         return;
     if(on) {
-        if(!ensure_session())
+        replay_wanted_ = true;
+        std::string error;
+        if(!ensure_session(&error, true)) {
+            schedule_replay_retry(error);
+            update_tray();
             return;
+        }
         session_->set_replay_enabled(true);
         replay_on_ = true;
         GSR_INFO("Instant Replay on (%d s, %s)", config_.replay_seconds, config_.replay_on_disk ? "on disk" : "in RAM");
+        if(replay_failures_ > 0)
+            GSR_INFO("Instant Replay started after %d failed tr%s", replay_failures_, replay_failures_ == 1 ? "y" : "ies");
+        if(replay_failure_noticed_)
+            notify(L"Instant Replay is on", L"It's running now.");
+        replay_retry_at_ = 0.0;
+        replay_failures_ = 0;
+        replay_failure_noticed_ = false;
         if(config_.replay_on_disk) {
             // Rough need: the bitrate (or 50 Mbps for quality modes) over the buffer length, plus 20%.
             const double mbps = config_.bitrate_mode == BitrateMode::CBR ? config_.bitrate_kbps / 1000.0 : 50.0;
@@ -443,6 +527,7 @@ void App::set_replay(bool on) {
         if(session_)
             session_->set_replay_enabled(false);
         replay_on_ = false;
+        replay_wanted_ = false;
         GSR_INFO("Instant Replay off");
         stop_session_if_idle();
     }
@@ -458,6 +543,10 @@ std::wstring App::output_dir_for_now() {
 }
 
 void App::save_replay(int seconds) {
+    if(replay_wanted_ && !replay_on_) {
+        notify(L"Instant Replay is still starting", L"Nothing is buffered yet. It's tried again every few seconds (the log says why it waits).", true);
+        return;
+    }
     if(!replay_on_ || !session_) {
         notify(L"Instant Replay is off", L"Turn it on first (" + to_wide(config_.hk_toggle_replay.text) + L" or the tray menu).", true);
         return;
@@ -511,6 +600,8 @@ void App::toggle_record() {
 // ---------------------------------------------------------------------------
 
 void App::widget_tick() {
+    if(g_side_by_side)
+        return; // the widget belongs to the installed copy
     const double now = clock_seconds();
     if(widget_dir_.empty()) {
         if(now < next_widget_scan_)
@@ -548,7 +639,7 @@ void App::widget_tick() {
             if(command == "save-replay")           save_replay(config_.replay_seconds);
             else if(command == "save-replay-1min") save_replay(60);
             else if(command == "toggle-record")    toggle_record();
-            else if(command == "toggle-replay")    set_replay(!replay_on_);
+            else if(command == "toggle-replay")    set_replay(!replay_active());
             else if(command == "open-settings")    open_settings();
             else if(command == "show-last")        { if(!last_saved_.empty()) show_in_folder(last_saved_); else open_thing("folder"); }
             write_widget_status();
@@ -652,9 +743,24 @@ void App::notify(const std::wstring &title, const std::wstring &text, bool error
 
 // Adds the tray icon with click messages and the hover name. NOTIFYICON_VERSION_4
 // (rich click messages) hides the standard tooltip unless NIF_SHOWTIP is set.
+// Right after sign-in Explorer may not take it yet; the timer tries again every
+// 2 s (and Explorer's TaskbarCreated message also brings us back here).
 void App::add_tray_icon() {
     nid_.uFlags = NIF_ICON | NIF_TIP | NIF_SHOWTIP | NIF_MESSAGE;
-    Shell_NotifyIconW(NIM_ADD, &nid_);
+    if(!Shell_NotifyIconW(NIM_ADD, &nid_)) {
+        // Already there (Explorer kept it): a modify is enough.
+        if(!Shell_NotifyIconW(NIM_MODIFY, &nid_)) {
+            if(!tray_added_ && next_tray_try_ == 0.0)
+                GSR_WARN("tray icon not added yet (Explorer still starting?); trying again every 2 s");
+            tray_added_ = false;
+            next_tray_try_ = clock_seconds() + 2.0;
+            return;
+        }
+    }
+    if(next_tray_try_ != 0.0)
+        GSR_INFO("tray icon added");
+    tray_added_ = true;
+    next_tray_try_ = 0.0;
     nid_.uVersion = NOTIFYICON_VERSION_4;
     Shell_NotifyIconW(NIM_SETVERSION, &nid_);
 }
@@ -665,7 +771,8 @@ void App::update_tray() {
     std::wstring tip = L"GPU Screen Recorder";
     if(recording_) tip += L"\nRecording";
     if(replay_on_) tip += L"\nInstant Replay on (" + std::to_wstring(config_.replay_seconds) + L" s)";
-    if(!recording_ && !replay_on_) tip += L"\nIdle";
+    else if(replay_wanted_) tip += L"\nInstant Replay waiting to start";
+    if(!recording_ && !replay_active()) tip += L"\nIdle";
     wcsncpy_s(nid_.szTip, tip.c_str(), _TRUNCATE);
     Shell_NotifyIconW(NIM_MODIFY, &nid_);
     write_widget_status();
@@ -865,14 +972,14 @@ bool App::restart_session(const wchar_t *what, bool notify_user) {
             notify(L"Not applied yet", L"Stop the recording first.", true);
         return false;
     }
-    const bool was_replay = replay_on_;
+    const bool was_replay = replay_active();
     replay_on_ = false;
     session_.reset();
     load_settings();
     if(was_replay)
-        set_replay(true);
+        set_replay(true); // if it can't start now, it waits and retries
     update_tray();
-    if(notify_user)
+    if(notify_user && (!was_replay || replay_on_))
         notify(what, was_replay ? L"Instant Replay restarted (the old buffer was cleared)." : L"Applies from the next recording.");
     return true;
 }
@@ -1340,7 +1447,8 @@ void App::show_menu() {
         return s;
     };
     HMENU menu = CreatePopupMenu();
-    AppendMenuW(menu, MF_STRING | (replay_on_ ? MF_CHECKED : 0), ID_REPLAY_TOGGLE, label(L"Instant Replay", config_.hk_toggle_replay).c_str());
+    AppendMenuW(menu, MF_STRING | (replay_active() ? MF_CHECKED : 0), ID_REPLAY_TOGGLE,
+                label(replay_wanted_ && !replay_on_ ? L"Instant Replay (waiting to start)" : L"Instant Replay", config_.hk_toggle_replay).c_str());
     const UINT replay_flags = replay_on_ ? 0 : MF_GRAYED;
     AppendMenuW(menu, MF_STRING | replay_flags, ID_SAVE_REPLAY, label(L"Save replay", config_.hk_save_replay).c_str());
     if(config_.replay_seconds >= 60)
@@ -1358,6 +1466,7 @@ void App::show_menu() {
     AppendMenuW(menu, MF_STRING, ID_OPEN_SETTINGS, L"Edit config file");
     AppendMenuW(menu, MF_STRING, ID_RELOAD, L"Reload settings");
     AppendMenuW(menu, MF_STRING, ID_OPEN_LOG, L"Open log");
+    AppendMenuW(menu, MF_STRING | (previous_log_path().empty() ? MF_GRAYED : 0), ID_OPEN_PREVIOUS_LOG, L"Open previous launch's log");
     AppendMenuW(menu, MF_STRING | (autostart_enabled() ? MF_CHECKED : 0), ID_AUTOSTART, L"Start with Windows");
     AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(menu, MF_STRING, ID_EXIT, L"Exit");
@@ -1385,7 +1494,13 @@ LRESULT App::handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 case HK_SAVE:          save_replay(config_.replay_seconds); break;
                 case HK_SAVE_1MIN:     save_replay(60); break;
                 case HK_SAVE_10MIN:    save_replay(600); break;
-                case HK_TOGGLE_REPLAY: set_replay(!replay_on_); notify(L"Instant Replay", replay_on_ ? L"On" : L"Off"); if(config_.sounds) play(replay_on_ ? sound_start() : sound_stop()); break;
+                case HK_TOGGLE_REPLAY:
+                    set_replay(!replay_active());
+                    if(replay_on_ || !replay_wanted_) { // waiting to start has its own notification
+                        notify(L"Instant Replay", replay_on_ ? L"On" : L"Off");
+                        if(config_.sounds) play(replay_on_ ? sound_start() : sound_stop());
+                    }
+                    break;
                 case HK_TOGGLE_RECORD: toggle_record(); break;
             }
             return 0;
@@ -1395,9 +1510,9 @@ LRESULT App::handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 case CMD_SAVE_REPLAY:       save_replay(config_.replay_seconds); break;
                 case CMD_SAVE_REPLAY_1MIN:  save_replay(60); break;
                 case CMD_SAVE_REPLAY_10MIN: save_replay(600); break;
-                case CMD_TOGGLE_REPLAY:     set_replay(!replay_on_); break;
+                case CMD_TOGGLE_REPLAY:     set_replay(!replay_active()); break;
                 case CMD_TOGGLE_RECORD:     toggle_record(); break;
-                case CMD_QUIT:              DestroyWindow(hwnd); break;
+                case CMD_QUIT:              GSR_INFO("quit asked for by another copy (--quit)"); DestroyWindow(hwnd); break;
                 case CMD_SETTINGS:          open_settings(); break;
                 case CMD_SHOW_LAST:         if(!last_saved_.empty()) show_in_folder(last_saved_); else open_thing("folder"); break;
                 case CMD_ALREADY_RUNNING:   notify(L"GPU Screen Recorder", L"Already running in the tray."); break;
@@ -1454,10 +1569,27 @@ LRESULT App::handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
         case WM_SESSION_FATAL: {
             std::unique_ptr<Event> e((Event*)lp);
+            const bool was_replay = replay_active();
+            const bool was_recording = recording_;
+            GSR_ERROR("session stopped: %s", e->message.c_str());
             session_.reset();
             replay_on_ = recording_ = false;
+            recording_since_ms_ = 0;
+            if(was_replay) {
+                // Bring Instant Replay back by itself (a manual recording isn't restarted:
+                // that would quietly start a new file).
+                replay_wanted_ = true;
+                replay_failure_noticed_ = true; // this notification counts as the notice
+                replay_retry_at_ = clock_seconds() + 3.0;
+            }
             update_tray();
-            notify(L"Recording stopped", to_wide(e->message), true);
+            // At most one of these a minute, in case it keeps failing right after starting.
+            if(clock_seconds() - last_fatal_notice_ > 60.0) {
+                last_fatal_notice_ = clock_seconds();
+                std::wstring text = to_wide(e->message);
+                if(was_replay) text += L"\nInstant Replay will restart by itself.";
+                notify(was_recording ? L"Recording stopped" : L"Instant Replay stopped", text, true, log_path());
+            }
             return 0;
         }
 
@@ -1487,7 +1619,7 @@ LRESULT App::handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
 
         case WM_COMMAND:
             switch(LOWORD(wp)) {
-                case ID_REPLAY_TOGGLE: set_replay(!replay_on_); break;
+                case ID_REPLAY_TOGGLE: set_replay(!replay_active()); break;
                 case ID_SAVE_REPLAY:   save_replay(config_.replay_seconds); break;
                 case ID_SAVE_1MIN:     save_replay(60); break;
                 case ID_SAVE_10MIN:    save_replay(600); break;
@@ -1503,6 +1635,10 @@ LRESULT App::handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 case ID_OPEN_LOG:
                     ShellExecuteW(nullptr, L"open", L"notepad.exe", (L"\"" + log_path() + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
                     break;
+                case ID_OPEN_PREVIOUS_LOG:
+                    if(!previous_log_path().empty())
+                        ShellExecuteW(nullptr, L"open", L"notepad.exe", (L"\"" + previous_log_path() + L"\"").c_str(), nullptr, SW_SHOWNORMAL);
+                    break;
                 case ID_RELOAD:
                     if(restart_session(L"Settings reloaded")) {
                         unregister_hotkeys();
@@ -1516,7 +1652,7 @@ LRESULT App::handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                     break;
                 case ID_AUDIO_EXCLUDE: toggle_audio_exclude(); break;
                 case ID_AUTOSTART: set_autostart(!autostart_enabled()); break;
-                case ID_EXIT: DestroyWindow(hwnd); break;
+                case ID_EXIT: GSR_INFO("Exit chosen in the tray menu"); DestroyWindow(hwnd); break;
                 default: {
                     const size_t index = (size_t)LOWORD(wp) - ID_AUDIO_BASE;
                     if(LOWORD(wp) >= ID_AUDIO_BASE && index < menu_audio_sources_.size())
@@ -1533,6 +1669,21 @@ LRESULT App::handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
                 return 0;
             }
             widget_tick();
+            retry_replay_if_due();
+            if(static double fatal_at = -1.0; fatal_at != 0.0 && replay_on_) {
+                if(fatal_at < 0.0) {
+                    const int after = env_int(L"GSR_TEST_FATAL_AFTER");
+                    fatal_at = after > 0 ? clock_seconds() + after : 0.0;
+                } else if(clock_seconds() >= fatal_at) {
+                    fatal_at = 0.0; // once
+                    PostMessageW(hwnd, WM_SESSION_FATAL, 0, (LPARAM)new Event{ false, L"", 0.0, "test: session error (GSR_TEST_FATAL_AFTER)" });
+                }
+            }
+            if(!tray_added_ && clock_seconds() >= next_tray_try_) {
+                add_tray_icon();
+                if(tray_added_)
+                    update_tray();
+            }
             if(++overlay_ticks_ % 4 == 0) // once a second
                 update_overlay();
             return 0;
@@ -1568,7 +1719,18 @@ LRESULT App::handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             return 0;
         }
 
+        case WM_ENDSESSION:
+            // Sign-out, shutdown, or an installer closing us (ENDSESSION_CLOSEAPP).
+            // Windows ends the process once this returns, so finish files now.
+            if(wp) {
+                GSR_INFO("%s", (lp & ENDSESSION_CLOSEAPP) ? "closed by an installer or updater" : "Windows is signing out or shutting down");
+                DestroyWindow(hwnd);
+            }
+            return 0;
+
         case WM_DESTROY:
+            // A log that ends without this line means the app was killed or crashed.
+            GSR_INFO("shutting down");
             KillTimer(hwnd, 1);
             settings_.close(); // while messages still flow; WebView2 needs them to shut down
             overlay_.destroy();
@@ -1592,8 +1754,10 @@ int App::run(HINSTANCE instance, bool open_settings_at_start) {
     RegisterClassExW(&wc);
     instance_ = instance;
     hwnd_ = CreateWindowExW(0, kWindowClass, L"GPU Screen Recorder", 0, 0, 0, 0, 0, nullptr, nullptr, instance, nullptr);
-    if(!hwnd_)
+    if(!hwnd_) {
+        GSR_ERROR("could not create the app's window (error %lu); exiting", GetLastError());
         return 1;
+    }
     taskbar_created_msg_ = RegisterWindowMessageW(L"TaskbarCreated");
 
     icons_[0] = make_dot_icon(RGB(140, 140, 140), false);
@@ -1608,15 +1772,20 @@ int App::run(HINSTANCE instance, bool open_settings_at_start) {
     wcscpy_s(nid_.szTip, L"GPU Screen Recorder");
     add_tray_icon();
 
-    register_hotkeys();
-    register_url_protocol();
+    if(g_side_by_side) {
+        GSR_INFO("side-by-side test copy: no hotkeys, widget link, link handler, update check or overlay");
+    } else {
+        register_hotkeys();
+        register_url_protocol();
+    }
     if(config_.replay_on_launch)
         set_replay(true);
     update_tray();
     SetTimer(hwnd_, 1, 250, nullptr); // Game Bar widget link
     widget_tick();
-    announce_if_updated();
-    if(config_.check_updates && update_check_configured())
+    if(!g_side_by_side)
+        announce_if_updated();
+    if(!g_side_by_side && config_.check_updates && update_check_configured())
         SetTimer(hwnd_, 2, 8000, nullptr); // update check, once, after startup settles
     if(open_settings_at_start) // started by the Start menu "Settings" shortcut
         open_settings();
@@ -1777,6 +1946,12 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     LPWSTR *argv = CommandLineToArgvW(GetCommandLineW(), &argc);
     const std::wstring arg1 = argc > 1 ? argv[1] : L"";
 
+    g_side_by_side = GetEnvironmentVariableW(L"GSR_TEST_SIDE_BY_SIDE", nullptr, 0) != 0;
+    if(g_side_by_side) {
+        kWindowClass = L"GSRWindowsTrayWindowSideBySide";
+        kMutexName = L"Local\\GSRWindowsSingleInstanceSideBySide";
+    }
+
     const struct { const wchar_t *flag; Command cmd; } forwards[] = {
         { L"--save-replay", CMD_SAVE_REPLAY }, { L"--save-replay-1min", CMD_SAVE_REPLAY_1MIN },
         { L"--save-replay-10min", CMD_SAVE_REPLAY_10MIN }, { L"--toggle-replay", CMD_TOGGLE_REPLAY },
@@ -1831,10 +2006,26 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
     const std::wstring data_dir = app_data_dir();
     const bool test_mode = arg1 == L"--record" || arg1 == L"--replay-test" || arg1 == L"--list" || arg1 == L"--update-test" ||
                            arg1 == L"--overlay-test";
-    log_open(data_dir + (test_mode ? L"\\gsr-test.log" : L"\\gsr.log"));
+
+    // One app at a time (test modes run beside it). Checked before the log is
+    // touched, so a second copy can't move the running one's log aside.
+    HANDLE mutex = nullptr;
+    if(!test_mode) {
+        mutex = CreateMutexW(nullptr, TRUE, kMutexName);
+        if(GetLastError() == ERROR_ALREADY_EXISTS) {
+            // Started at the same moment as another copy: let that one show Settings.
+            if(!tray_only)
+                forward_to_running_instance(CMD_SETTINGS);
+            return 0;
+        }
+    }
+
+    log_open(data_dir + (test_mode ? L"\\gsr-test.log" : g_side_by_side ? L"\\gsr-sbs.log" : L"\\gsr.log"), !test_mode);
     if(test_mode)
         attach_console();
     GSR_INFO("GPU Screen Recorder for Windows " GSR_VERSION_STR " (port of dec05eba's GPU Screen Recorder r1550)");
+    if(!test_mode) // how and when: an autostart right after sign-in is a hard moment
+        GSR_INFO("started %s, %llu s after Windows started", arg1.empty() ? "by hand" : to_utf8(arg1).c_str(), GetTickCount64() / 1000);
     prepare_ffmpeg(); // before anything from libavcodec / libavformat
 
     if(arg1 == L"--list")
@@ -1881,14 +2072,6 @@ int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
         return run_record_test(config, _wtof(argv[2]), argv[3]);
     if(arg1 == L"--replay-test" && argc >= 5)
         return run_replay_test(config, _wtof(argv[2]), _wtoi(argv[3]), argv[4]);
-
-    HANDLE mutex = CreateMutexW(nullptr, TRUE, kMutexName);
-    if(GetLastError() == ERROR_ALREADY_EXISTS) {
-        // Started at the same moment as another copy: let that one show Settings.
-        if(!tray_only)
-            forward_to_running_instance(CMD_SETTINGS);
-        return 0;
-    }
 
     App app;
     g_app = &app;

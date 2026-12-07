@@ -130,7 +130,14 @@ replay buffer), and during a recording they wait until it stops. The window is
 a WebView2 page (`src/settings.html`, compiled into the exe).
 
 Everything is stored in `%APPDATA%\GSR-Windows\config.ini`, with each option
-explained; **Edit config file** opens it directly. The log is next to it (`gsr.log`).
+explained; **Edit config file** opens it directly. The log is next to it (`gsr.log`),
+and the launch before keeps its log as `gsr-previous.log` (tray menu: **Open
+previous launch's log**).
+
+If Instant Replay can't start (right after sign-in the display or audio may not
+be ready yet) or stops on an error, it tries again by itself: every 5 seconds for
+a minute, then every 30 seconds, until it runs or you turn it off. The tray icon's
+tooltip says "waiting to start" meanwhile.
 
 Other programs can drive it too, the way upstream used signals:
 

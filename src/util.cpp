@@ -24,27 +24,42 @@ static FILE *g_log_file = nullptr;
 static bool g_log_stdout = false;
 
 static std::wstring g_log_path;
+static std::wstring g_previous_log_path;
 
-// Opens |path| fresh. Other writers stay locked out (a second copy of the app
-// mustn't wipe the running one's log), but a program that briefly has the file
-// open (search indexer, a scanner at sign-in) used to make this fail silently and
-// leave the whole run without a log: now it retries for 2 s, then falls back to
-// gsr-2.log / gsr-3.log next to it.
-void log_open(const std::wstring &path) {
+// gsr.log -> gsr-previous.log
+static std::wstring with_suffix(const std::wstring &path, const wchar_t *suffix) {
+    const size_t slash = path.find_last_of(L"\\/");
+    const size_t dot = path.find_last_of(L'.');
+    if(dot == std::wstring::npos || (slash != std::wstring::npos && dot < slash))
+        return path + suffix;
+    return path.substr(0, dot) + suffix + path.substr(dot);
+}
+
+// Opens |path| fresh. With |keep_previous| the last run's log is first moved to
+// gsr-previous.log, so a launch that went wrong can still be read after the app
+// is started again. Other writers stay locked out (a second copy of the app
+// mustn't wipe the running one's log; the move fails too while it's open), and a
+// program that briefly has the file open (search indexer, a scanner at sign-in)
+// gets 2 s of retries before this falls back to gsr-2.log / gsr-3.log next to it.
+void log_open(const std::wstring &path, bool keep_previous) {
     std::lock_guard<std::mutex> lock(g_log_mutex);
     if(g_log_file)
         fclose(g_log_file);
     g_log_file = nullptr;
     g_log_path.clear();
+    g_previous_log_path.clear();
+    if(keep_previous) {
+        g_previous_log_path = with_suffix(path, L"-previous");
+        MoveFileExW(path.c_str(), g_previous_log_path.c_str(), MOVEFILE_REPLACE_EXISTING);
+    }
     for(int attempt = 0; attempt < 20 && !g_log_file; ++attempt) {
         if(attempt)
             Sleep(100);
         g_log_file = _wfsopen(path.c_str(), L"w", _SH_DENYWR);
     }
     std::wstring opened = path;
-    const size_t dot = path.find_last_of(L'.');
     for(int n = 2; n <= 3 && !g_log_file; ++n) {
-        opened = path.substr(0, dot) + L"-" + std::to_wstring(n) + (dot == std::wstring::npos ? L"" : path.substr(dot));
+        opened = with_suffix(path, (L"-" + std::to_wstring(n)).c_str());
         g_log_file = _wfsopen(opened.c_str(), L"w", _SH_DENYWR);
     }
     if(!g_log_file) {
@@ -62,6 +77,13 @@ void log_open(const std::wstring &path) {
 std::wstring log_path() {
     std::lock_guard<std::mutex> lock(g_log_mutex);
     return g_log_path;
+}
+
+std::wstring previous_log_path() {
+    std::lock_guard<std::mutex> lock(g_log_mutex);
+    if(g_previous_log_path.empty() || GetFileAttributesW(g_previous_log_path.c_str()) == INVALID_FILE_ATTRIBUTES)
+        return {};
+    return g_previous_log_path;
 }
 
 void log_to_stdout(bool enable) {

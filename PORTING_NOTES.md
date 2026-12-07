@@ -70,6 +70,11 @@ platform-free, and that part is ported closely:
   upstream's signals (SIGUSR1 = save replay, etc.). `gsr-win.exe --save-replay`
   sent from a second process does the same thing as the hotkey, so Stream Deck
   style tools can drive it.
+- **Startup at sign-in.** The autostart runs while Explorer, drivers and audio
+  devices are still settling, so nothing there is allowed to fail for good:
+  Instant Replay retries (5 s for a minute, then 30 s) when the session can't
+  start or stops on an error, the tray icon is re-added until Explorer takes it,
+  and the previous launch's log is kept as `gsr-previous.log`.
 
 - **Per-app audio: process loopback** (`src/app_audio.cpp`, Windows 10 2004+).
   `app:Discord.exe` records only that program's process tree;

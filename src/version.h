@@ -5,8 +5,8 @@
 
 #define GSR_VERSION_MAJOR 0
 #define GSR_VERSION_MINOR 5
-#define GSR_VERSION_PATCH 1
-#define GSR_VERSION_STR "0.5.1"
+#define GSR_VERSION_PATCH 2
+#define GSR_VERSION_STR "0.5.2"
 
 // GitHub "owner/repo" whose Releases the app checks for updates. Empty = no check.
 #ifndef GSR_UPDATE_REPO

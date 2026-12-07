@@ -22,9 +22,12 @@ namespace gsr {
 enum class LogLevel { Info, Warning, Error };
 
 // Opens the log file (truncated each launch). Safe to call once at startup.
-void log_open(const std::wstring &path);
+// |keep_previous| first moves the last run's log to <name>-previous.<ext>.
+void log_open(const std::wstring &path, bool keep_previous = false);
 // The file the log actually went to (empty if none could be opened).
 std::wstring log_path();
+// The last run's log kept by log_open (empty if there is none).
+std::wstring previous_log_path();
 // Also print log lines to stdout (used by the command-line test modes).
 void log_to_stdout(bool enable);
 // printf-style log line, thread safe.
